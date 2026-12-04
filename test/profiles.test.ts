@@ -253,7 +253,7 @@ function build(profiles = new MemoryProfileStore()) {
     definition: gen75,
     snapshots: new MemorySnapshotStore(),
     profiles,
-    openWebHid: async () => null,
+    openDevice: async () => null,
     findPaired: async () => null,
     openMock: async () => {
       holder.dev = new MockViaDevice(gen75);

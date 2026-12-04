@@ -2,7 +2,7 @@ import { useStore } from 'zustand';
 import { gen75 } from '../core/definition';
 import { createProfileStore } from '../core/storage/profiles';
 import { createSnapshotStore } from '../core/storage/snapshots';
-import { findPairedWebHid, requestWebHid } from '../core/transport/webhid';
+import { hid } from '../platform/hid';
 import { createAppStore } from './store';
 import type { AppState } from './store';
 
@@ -12,8 +12,8 @@ export const appStore = createAppStore({
   definition,
   snapshots: createSnapshotStore(),
   profiles: createProfileStore(),
-  openWebHid: () => requestWebHid(definition),
-  findPaired: () => findPairedWebHid(definition),
+  openDevice: () => hid.request(definition),
+  findPaired: () => hid.findPaired(definition),
   openMock: async () => {
     const { MockViaDevice } = await import('../core/transport/mock');
     return new MockViaDevice(definition);

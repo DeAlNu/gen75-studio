@@ -12,7 +12,7 @@ function make(mock?: MockOptions, silent = false) {
   const store = createAppStore({
     definition: gen75,
     snapshots,
-    openWebHid: async () => null,
+    openDevice: async () => null,
     findPaired: async () => null,
     openMock: async () => {
       holder.dev = new MockViaDevice(gen75, mock);

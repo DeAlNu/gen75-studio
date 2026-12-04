@@ -94,7 +94,7 @@ export interface AppState {
 
   loadStored(): Promise<void>;
   tryAutoConnect(): Promise<void>;
-  connectWebHid(): Promise<void>;
+  connectDevice(): Promise<void>;
   connectMock(): Promise<void>;
   disconnect(): Promise<void>;
   setLayer(layer: number): void;
@@ -128,7 +128,7 @@ export interface AppDeps {
   snapshots: SnapshotStore;
   /** Penyimpanan profil; bila tidak diberikan, profil hanya hidup selama sesi. */
   profiles?: ProfileStore;
-  openWebHid: () => Promise<Transport | null>;
+  openDevice: () => Promise<Transport | null>;
   findPaired: () => Promise<Transport | null>;
   openMock: () => Promise<Transport>;
   clientOptions?: Partial<ClientOptions>;
@@ -356,10 +356,10 @@ export function createAppStore(deps: AppDeps) {
         await get().loadStored();
       },
 
-      async connectWebHid() {
+      async connectDevice() {
         set({ status: 'connecting', error: null });
         try {
-          const t = await deps.openWebHid();
+          const t = await deps.openDevice();
           if (!t) {
             set({ status: 'idle' });
             return;

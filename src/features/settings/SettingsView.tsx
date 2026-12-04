@@ -1,5 +1,6 @@
 import { useSettings } from '../../app/useSettings';
 import type { Theme } from '../../app/useSettings';
+import { NATIVE } from '../../platform/env';
 import { OfflineCard } from './OfflineCard';
 
 const THEMES: [Theme, string][] = [
@@ -46,7 +47,7 @@ export function SettingsView() {
           </label>
         </div>
       </div>
-      <OfflineCard />
+      {!NATIVE && <OfflineCard />}
     </section>
   );
 }

@@ -2,7 +2,8 @@ import { useEffect } from 'react';
 import { ConnectScreen } from '../components/ConnectScreen';
 import { ProfileSwitcher } from '../components/ProfileSwitcher';
 import { PwaBanner } from '../components/PwaBanner';
-import { isWebHidSupported } from '../core/transport/webhid';
+import { NATIVE } from '../platform/env';
+import { hid } from '../platform/hid';
 import { BackupView } from '../features/backup/BackupView';
 import { FunctionsView } from '../features/functions/FunctionsView';
 import { KeymapView } from '../features/keymap/KeymapView';
@@ -13,7 +14,7 @@ import { ProfilesView } from '../features/profiles/ProfilesView';
 import { SettingsView } from '../features/settings/SettingsView';
 import { TesterView } from '../features/tester/TesterView';
 import { pwaStore, usePwa } from '../pwa/status';
-import { appStore, useApp } from '../state/app';
+import { appStore, definition, useApp } from '../state/app';
 import { ConfirmHost } from './confirm';
 import { useUi } from './useUi';
 import type { Tab } from './useUi';
@@ -97,11 +98,10 @@ export default function App() {
   );
 
   useEffect(() => {
-    if (!isWebHidSupported()) return;
+    if (!hid.supported) return;
     const connect = (): void => void appStore.getState().tryAutoConnect();
     connect();
-    navigator.hid.addEventListener('connect', connect);
-    return () => navigator.hid.removeEventListener('connect', connect);
+    return hid.watch(definition, connect);
   }, []);
 
   useEffect(() => {
@@ -138,7 +138,7 @@ export default function App() {
           <span className="dot" aria-hidden="true" />
           {ready ? `${deviceLabel} · protokol ${protocolVersion}` : STATUS_TEXT[status]}
         </span>
-        {!online && <span className="pill warn">offline</span>}
+        {!online && !NATIVE && <span className="pill warn">offline</span>}
         {ready && simulated && <span className="pill warn">SIMULASI</span>}
         {ready && !writable && <span className="pill warn">BACA SAJA</span>}
         <span className="sp" />
