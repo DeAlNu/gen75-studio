@@ -1,15 +1,17 @@
-# berkas milik pabrikan, tidak ikut ke repo
+# manufacturer files, kept out of the repository
 gen75.bin
 *.bin
 GEN 75 (1).JSON
 
-# lokal
+# local
 .claude/
 CLAUDE.md
 .vscode/
 .idea/
 node_modules/
 dist/
+src-tauri/target/
+src-tauri/gen/
 coverage/
 *.log
 .DS_Store
