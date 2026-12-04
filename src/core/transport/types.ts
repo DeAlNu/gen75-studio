@@ -1,4 +1,4 @@
-/** Ukuran report Raw HID VIA/QMK. */
+/** VIA/QMK Raw HID report size. */
 export const REPORT_SIZE = 32;
 
 export interface Transport {
@@ -6,9 +6,9 @@ export interface Transport {
   readonly vendorId: number;
   readonly productId: number;
   send(report: Uint8Array): Promise<void>;
-  /** Mendengarkan report masuk; mengembalikan fungsi untuk berhenti. */
+  /** Listens for incoming reports; returns a function that stops listening. */
   subscribe(listener: (report: Uint8Array) => void): () => void;
-  /** Dipanggil saat perangkat dicabut atau koneksi terputus. */
+  /** Called when the device is unplugged or the connection drops. */
   onClose(listener: () => void): () => void;
   close(): Promise<void>;
 }

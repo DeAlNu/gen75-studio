@@ -13,14 +13,14 @@ function setup(mock: MockOptions = {}, timeoutMs = 50, retries = 1) {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-describe('ViaClient: pembacaan', () => {
-  it('membaca versi protokol dan jumlah layer', async () => {
+describe('ViaClient: reading', () => {
+  it('reads the protocol version and layer count', async () => {
     const { client } = setup();
     expect(await client.getProtocolVersion()).toBe(12);
     expect(await client.getLayerCount()).toBe(4);
   });
 
-  it('membaca seluruh keymap dalam potongan 28 byte', async () => {
+  it('reads the whole keymap in 28 byte chunks', async () => {
     const { client, dev } = setup();
     const layers = await client.readKeymap(4, 6, 16);
     expect(layers).toHaveLength(4);
@@ -28,11 +28,11 @@ describe('ViaClient: pembacaan', () => {
     expect(layers[0]?.[0]).toBe(0x29);
     expect(layers[0]?.[13]).toBe(0);
     expect(layers[1]?.[1 * 16 + 1]).toBe(0x7e01);
-    // 192 byte per layer = 7 permintaan, 4 layer
+    // 192 bytes per layer = 7 requests, 4 layers
     expect(dev.sent.filter((r) => r[0] === 0x12)).toHaveLength(28);
   });
 
-  it('memproses permintaan paralel secara berurutan', async () => {
+  it('runs parallel requests one after another', async () => {
     const { client, dev } = setup({ latencyMs: 3 });
     const results = await Promise.all([0, 1, 2, 3, 4].map((c) => client.readKeycode(0, 1, c)));
     expect(results).toEqual([0x35, 0x1e, 0x1f, 0x20, 0x21]);
@@ -40,8 +40,8 @@ describe('ViaClient: pembacaan', () => {
   });
 });
 
-describe('ViaClient: keselamatan', () => {
-  it('menolak perintah di luar daftar putih tanpa mengirimnya', async () => {
+describe('ViaClient: safety', () => {
+  it('rejects a command outside the allowlist without sending it', async () => {
     const { client, dev } = setup();
     for (const cmd of [0x03, 0x06, 0x0a, 0x0b, 0x10, 0x13]) {
       await expect(client.request([cmd, 0, 0, 0])).rejects.toBeInstanceOf(ViaBlocked);
@@ -49,7 +49,7 @@ describe('ViaClient: keselamatan', () => {
     expect(dev.sent).toHaveLength(0);
   });
 
-  it('menolak perintah tulis saat mode baca saja', async () => {
+  it('rejects write commands in read only mode', async () => {
     const { client, dev } = setup();
     await expect(client.writeKeycode(0, 1, 1, 0x05)).rejects.toBeInstanceOf(ViaReadOnly);
     await expect(client.customSet(3, 1, [10])).rejects.toBeInstanceOf(ViaReadOnly);
@@ -57,7 +57,7 @@ describe('ViaClient: keselamatan', () => {
     expect(dev.sent).toHaveLength(0);
   });
 
-  it('menulis keycode lalu memverifikasi lewat baca ulang', async () => {
+  it('writes a keycode and verifies it by reading back', async () => {
     const { client, dev } = setup();
     client.writesEnabled = true;
     await client.writeKeycode(0, 1, 1, 0x0005);
@@ -65,12 +65,12 @@ describe('ViaClient: keselamatan', () => {
     expect(dev.sent.map((r) => r[0])).toEqual([0x05, 0x04]);
   });
 
-  it('melaporkan kegagalan verifikasi bila perangkat tidak menyimpan nilai', async () => {
+  it('reports a failed verification when the device does not keep the value', async () => {
     const { client, dev } = setup();
     client.writesEnabled = true;
     const original = dev.send.bind(dev);
     dev.send = async (report: Uint8Array) => {
-      // perangkat menyimpan nilai yang berbeda dari yang dikirim
+      // the device keeps a different value from the one sent
       if (report[0] === 0x05) {
         const copy = report.slice();
         copy[4] = 0x7f;
@@ -82,7 +82,7 @@ describe('ViaClient: keselamatan', () => {
     await expect(client.writeKeycode(0, 1, 1, 0x0005)).rejects.toBeInstanceOf(ViaVerify);
   });
 
-  it('menolak keycode di luar 16 bit', async () => {
+  it('rejects a keycode outside 16 bits', async () => {
     const { client } = setup();
     client.writesEnabled = true;
     await expect(client.writeKeycode(0, 0, 0, 0x10000)).rejects.toBeInstanceOf(RangeError);
@@ -90,7 +90,7 @@ describe('ViaClient: keselamatan', () => {
 });
 
 describe('ViaClient: lighting', () => {
-  it('menulis, membaca, dan menyimpan nilai channel 3', async () => {
+  it('writes, reads and saves channel 3 values', async () => {
     const { client, dev } = setup();
     client.writesEnabled = true;
     await client.customSet(3, 1, [77]);
@@ -101,28 +101,28 @@ describe('ViaClient: lighting', () => {
     expect(dev.saves).toEqual([3]);
   });
 
-  it('melaporkan perintah yang tidak dikenal firmware', async () => {
+  it('reports a command the firmware does not know', async () => {
     const { client } = setup({ lighting: false });
     await expect(client.customGet(3, 1, 1)).rejects.toBeInstanceOf(ViaUnhandled);
   });
 });
 
-describe('ViaClient: ketahanan', () => {
-  it('mengulang permintaan saat satu respons hilang', async () => {
+describe('ViaClient: resilience', () => {
+  it('retries when one reply is lost', async () => {
     const { client, dev } = setup();
     dev.dropNext(1);
     expect(await client.getProtocolVersion()).toBe(12);
     expect(dev.sent).toHaveLength(2);
   });
 
-  it('menyerah dengan ViaTimeout setelah percobaan habis', async () => {
+  it('gives up with ViaTimeout after the last attempt', async () => {
     const { client, dev } = setup();
     dev.dropNext(10);
     await expect(client.getProtocolVersion()).rejects.toBeInstanceOf(ViaTimeout);
     expect(dev.sent).toHaveLength(2);
   });
 
-  it('mengabaikan respons basi dengan parameter berbeda', async () => {
+  it('ignores a stale reply with different parameters', async () => {
     const { client, dev } = setup({ latencyMs: 25 }, 300, 0);
     const pending = client.readKeycode(0, 0, 0);
     await sleep(5);

@@ -1,7 +1,7 @@
 export const fileStamp = (d: Date): string =>
   `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}-${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}`;
 
-/** Nama berkas aman dari nama bebas: huruf kecil, angka, dan tanda hubung. */
+/** A safe file name from any text: lower case letters, digits and hyphens. */
 export function slug(text: string): string {
   const s = text
     .toLowerCase()
@@ -9,7 +9,7 @@ export function slug(text: string): string {
     .replace(/[̀-ͯ]/g, '')
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
-  return s || 'profil';
+  return s || 'profile';
 }
 
 export function downloadJson(filename: string, data: unknown): void {

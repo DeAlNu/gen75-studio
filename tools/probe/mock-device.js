@@ -1,5 +1,5 @@
-/* Perangkat palsu untuk mencoba halaman probe tanpa keyboard.
-   Aktif hanya bila alamat halaman memuat ?mock */
+/* Fake device for trying the probe page without a keyboard.
+   Active only when the page address contains ?mock */
 (()=>{
   if(!/[?&]mock\b/.test(location.search))return;
 
@@ -13,7 +13,7 @@
   [0x7E01,0x7E02,0x7E03,0x7E00,0x7E04].forEach((code,i)=>setKey(1,1,1+i,code));
 
   const macro=new Uint8Array(1024);
-  macro.set([1,2,0xE0, 1,1,0x06, 1,3,0xE0, 0]);   /* tahan Ctrl, tap C, lepas Ctrl */
+  macro.set([1,2,0xE0, 1,1,0x06, 1,3,0xE0, 0]);   /* hold Ctrl, tap C, release Ctrl */
 
   const started=Date.now();
   const sent=[];
@@ -28,7 +28,7 @@
         else if(req[1]===0x02){r[2]=0;r[3]=0;}
         else if(req[1]===0x03){
           const odd=Math.floor(Date.now()/1000)%2===1;
-          if(odd){r[2+0*2]=0x00;r[3+0*2]=0x02;r[2+3*2]=0x80;r[3+3*2]=0x00;}   /* 0,1 dan 3,15 */
+          if(odd){r[3+0*2]=0x00;r[4+0*2]=0x02;r[3+3*2]=0x80;r[4+3*2]=0x00;}   /* 0,1 and 3,15; byte 2 is the row offset */
         }else r[0]=0xFF;
         break;
       case 0x11: r[1]=LAYERS;break;
@@ -41,7 +41,7 @@
           if(req[2]===1)r[3]=128;else if(req[2]===2)r[3]=12;else if(req[2]===3)r[3]=128;else if(req[2]===4){r[3]=10;r[4]=255;}else r[0]=0xFF;
         }else r[0]=0xFF;
         break;
-      default: r[0]=0xFF;   /* termasuk 0x14: encoder dianggap tidak didukung */
+      default: r[0]=0xFF;   /* includes 0x14: encoder treated as unsupported */
     }
     return r;
   }

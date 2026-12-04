@@ -16,7 +16,7 @@ interface Geometry {
 function parseLegend(text: string, g: Geometry): RawKey {
   const parts = text.split('\n');
   const pos = PAIR.exec(parts[0] ?? '');
-  if (!pos) throw new Error(`label matriks tidak valid: "${parts[0] ?? ''}"`);
+  if (!pos) throw new Error(`invalid matrix label: "${parts[0] ?? ''}"`);
   const opt = PAIR.exec(parts[3] ?? '');
   const enc = ENCODER.exec(parts[9] ?? '');
   return {
@@ -33,15 +33,15 @@ function parseLegend(text: string, g: Geometry): RawKey {
 }
 
 /**
- * Membaca layout KLE: setiap string adalah satu tombol, setiap objek
- * mengubah posisi (x, y), ukuran (w, h), atau warna (c) untuk tombol berikutnya.
+ * Reads a KLE layout: every string is one key, every object changes the position (x, y),
+ * size (w, h) or color (c) of the keys that follow.
  */
 export function parseKle(rows: unknown): RawKey[] {
-  if (!Array.isArray(rows)) throw new Error('layouts.keymap harus berupa array');
+  if (!Array.isArray(rows)) throw new Error('layouts.keymap must be an array');
   const out: RawKey[] = [];
   let y = 0;
   rows.forEach((row, rowIndex) => {
-    if (!Array.isArray(row)) throw new Error(`baris KLE ${rowIndex} bukan array`);
+    if (!Array.isArray(row)) throw new Error(`KLE row ${rowIndex} is not an array`);
     let x = 0;
     let w = 1;
     let h = 1;
@@ -54,7 +54,7 @@ export function parseKle(rows: unknown): RawKey[] {
         h = 1;
       } else if (item && typeof item === 'object') {
         const p = item as Record<string, unknown>;
-        if ('r' in p || 'rx' in p || 'ry' in p) throw new Error('rotasi KLE belum didukung');
+        if ('r' in p || 'rx' in p || 'ry' in p) throw new Error('KLE rotation is not supported');
         if (typeof p.x === 'number') x += p.x;
         if (typeof p.y === 'number') y += p.y;
         if (typeof p.w === 'number') w = p.w;

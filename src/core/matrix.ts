@@ -1,6 +1,6 @@
 /**
- * Mengurai nilai "switch matrix state" VIA: per baris ceil(kolom / 8) byte,
- * byte tertinggi lebih dulu, bit 0 = kolom 0. Hasilnya himpunan "baris,kolom" yang tertekan.
+ * Decodes VIA's "switch matrix state": ceil(columns / 8) bytes per row, highest byte first,
+ * bit 0 = column 0. Returns the set of pressed "row,column" positions.
  */
 export function decodeMatrix(bytes: Uint8Array, rows: number, cols: number): Set<string> {
   const perRow = Math.ceil(cols / 8);

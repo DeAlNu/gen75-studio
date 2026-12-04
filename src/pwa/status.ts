@@ -3,20 +3,20 @@ import { createStore } from 'zustand/vanilla';
 import type { StoreApi } from 'zustand/vanilla';
 
 /**
- * unsupported: browser atau konteks tidak mendukung service worker (butuh HTTPS atau localhost).
- * disabled: sengaja mati, yaitu pada mode pengembangan.
+ * unsupported: the browser or context has no service worker support (needs HTTPS or localhost).
+ * disabled: off on purpose, in development mode.
  */
 export type OfflineState = 'unsupported' | 'disabled' | 'idle' | 'installing' | 'ready' | 'error';
 
 export interface PwaState {
   offline: OfflineState;
-  /** Versi baru sudah diunduh dan menunggu dipakai. */
+  /** A new version is downloaded and waiting. */
   updateReady: boolean;
   online: boolean;
-  /** Browser menawarkan pemasangan sebagai aplikasi. */
+  /** The browser offers installation as an app. */
   installable: boolean;
   standalone: boolean;
-  /** Versi cache yang sedang melayani halaman ini. */
+  /** Cache version serving this page. */
   version: string | null;
   checking: boolean;
   checkedAt: number | null;

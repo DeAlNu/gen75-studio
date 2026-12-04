@@ -1,8 +1,9 @@
 import { parseBackup, sameContent } from './backup';
 import type { Backup } from './backup';
 import type { DeviceDefinition } from './definition/types';
+import { tr } from '../i18n';
 
-/** Profil adalah backup bernama yang disimpan di browser. */
+/** A profile is a named backup kept in local storage. */
 export interface Profile {
   id: string;
   name: string;
@@ -29,18 +30,20 @@ export const cleanName = (raw: string): string => raw.replace(/\s+/g, ' ').trim(
 
 const sameName = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
 
-/** Pesan galat bila nama tidak boleh dipakai, atau null bila boleh. */
+/** An error message when the name cannot be used, or null when it can. */
 export function checkProfileName(raw: string, profiles: readonly Profile[], exceptId?: string): string | null {
   const name = cleanName(raw);
-  if (name.length === 0) return 'Nama profil tidak boleh kosong.';
-  if (name.length > NAME_MAX) return `Nama profil paling panjang ${NAME_MAX} karakter.`;
-  if (profiles.some((p) => p.id !== exceptId && sameName(p.name, name))) return `Sudah ada profil bernama "${name}".`;
+  if (name.length === 0) return tr('The profile name cannot be empty.', 'Nama profil tidak boleh kosong.');
+  if (name.length > NAME_MAX) return tr(`A profile name can be at most ${NAME_MAX} characters.`, `Nama profil paling panjang ${NAME_MAX} karakter.`);
+  if (profiles.some((p) => p.id !== exceptId && sameName(p.name, name))) {
+    return tr(`A profile named "${name}" already exists.`, `Sudah ada profil bernama "${name}".`);
+  }
   return null;
 }
 
-/** Nama yang belum dipakai: "Harian", lalu "Harian (2)", "Harian (3)", dan seterusnya. */
+/** A name not in use yet: "Daily", then "Daily (2)", "Daily (3)" and so on. */
 export function uniqueName(base: string, profiles: readonly Profile[]): string {
-  const root = cleanName(base).slice(0, NAME_MAX) || 'Profil';
+  const root = cleanName(base).slice(0, NAME_MAX) || tr('Profile', 'Profil');
   if (!profiles.some((p) => sameName(p.name, root))) return root;
   for (let n = 2; ; n += 1) {
     const suffix = ` (${n})`;
@@ -65,21 +68,21 @@ export function profileToFile(p: Profile): ProfileFile {
 export type ProfileImport = { ok: true; name: string; note: string; backup: Backup } | { ok: false; error: string };
 
 /**
- * Membaca berkas profil. Berkas backup biasa juga diterima; namanya diambil dari `fallbackName`.
- * Isi backup di dalamnya divalidasi sama ketatnya dengan saat memuat backup.
+ * Reads a profile file. A plain backup file is accepted too; its name comes from `fallbackName`.
+ * The backup inside is validated as strictly as when a backup is loaded.
  */
 export function parseProfileFile(text: string, def: DeviceDefinition, maxLayers: number, fallbackName: string): ProfileImport {
   let raw: unknown;
   try {
     raw = JSON.parse(text);
   } catch {
-    return { ok: false, error: 'Berkas bukan JSON yang valid.' };
+    return { ok: false, error: tr('The file is not valid JSON.', 'Berkas bukan JSON yang valid.') };
   }
-  const fallback = cleanName(fallbackName).slice(0, NAME_MAX) || 'Profil impor';
+  const fallback = cleanName(fallbackName).slice(0, NAME_MAX) || tr('Imported profile', 'Profil impor');
   const obj = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : null;
 
   if (obj && obj.kind === PROFILE_KIND) {
-    if (obj.schemaVersion !== 1) return { ok: false, error: 'Versi berkas profil tidak dikenal.' };
+    if (obj.schemaVersion !== 1) return { ok: false, error: tr('Unknown profile file version.', 'Versi berkas profil tidak dikenal.') };
     const parsed = parseBackup(JSON.stringify(obj.backup ?? null), def, maxLayers);
     if (!parsed.ok) return parsed;
     const name = typeof obj.name === 'string' ? cleanName(obj.name).slice(0, NAME_MAX) : '';
@@ -92,16 +95,17 @@ export function parseProfileFile(text: string, def: DeviceDefinition, maxLayers:
   return { ok: true, name: fallback, note: '', backup: parsed.backup };
 }
 
-/** Profil yang isinya persis sama dengan keadaan sekarang, bila ada. */
+/** The profile whose content equals the current state, if any. */
 export function matchingProfile(profiles: readonly Profile[], current: Backup): Profile | undefined {
   return profiles.find((p) => sameContent(p.backup, current));
 }
 
-/** Ringkasan bagian yang dimuat sebuah profil, untuk daftar. */
+/** Short list of the parts a profile holds, for the list view. */
 export function profileParts(b: Backup): string {
-  const parts = [`${b.keymap.layers.length} layer`];
+  const layers = b.keymap.layers.length;
+  const parts = [`${layers} ${tr(layers === 1 ? 'layer' : 'layers', 'layer')}`];
   if (b.encoders) parts.push('knob');
-  if (b.macros) parts.push('makro');
+  if (b.macros) parts.push(tr('macros', 'makro'));
   if (b.lighting) parts.push('lighting');
   return parts.join(', ');
 }

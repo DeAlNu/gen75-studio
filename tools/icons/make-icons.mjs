@@ -1,6 +1,6 @@
-// Membuat ikon aplikasi (PNG dan SVG) dari satu definisi geometri.
-// Jalankan dari akar repo: node tools/icons/make-icons.mjs
-// Hasil ditulis ke public/ dan ikut di-commit, jadi build tidak bergantung pada skrip ini.
+// Draws the app icons (PNG and SVG) from one geometry definition.
+// Run from the repository root: node tools/icons/make-icons.mjs
+// The results go to public/ and are committed, so the build does not depend on this script.
 import { deflateSync } from 'node:zlib';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -17,8 +17,8 @@ const COLORS = {
 const hex = (c) => `#${c.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
 
 /**
- * Bentuk dalam satuan lebar ikon = 1. Papan 5 kolom x 3 baris:
- * dua baris tombol, knob di pojok kanan atas, dan baris bawah dengan spasi lebar.
+ * Shapes in units of icon width = 1. A board of 5 columns x 3 rows:
+ * two rows of keys, a knob at the top right, and a bottom row with a wide space bar.
  */
 function shapes({ width, corner }) {
   const cols = 5;
@@ -63,7 +63,7 @@ function contains(s, px, py) {
 
 const SAMPLES = 4;
 
-/** Rasterisasi dengan supersampling 4x4; hasil RGBA 8 bit, alfa lurus. */
+/** Rasterises with 4x4 supersampling; 8 bit RGBA, straight alpha. */
 function raster(size, list) {
   const data = Buffer.alloc(size * size * 4);
   for (let y = 0; y < size; y += 1) {
@@ -124,12 +124,12 @@ function encodePng(size, rgba) {
   const ihdr = Buffer.alloc(13);
   ihdr.writeUInt32BE(size, 0);
   ihdr.writeUInt32BE(size, 4);
-  ihdr[8] = 8; // kedalaman bit
+  ihdr[8] = 8; // bit depth
   ihdr[9] = 6; // RGBA
   const stride = size * 4;
   const rows = Buffer.alloc((stride + 1) * size);
   for (let y = 0; y < size; y += 1) {
-    rows[y * (stride + 1)] = 0; // tanpa filter
+    rows[y * (stride + 1)] = 0; // no filter
     rgba.copy(rows, y * (stride + 1) + 1, y * stride, (y + 1) * stride);
   }
   return Buffer.concat([
@@ -151,7 +151,7 @@ function svg(list) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">\n${body.join('\n')}\n</svg>\n`;
 }
 
-// "any": sudut membulat, transparan di luar. "maskable" dan apple-touch: penuh, sistem yang memotong.
+// "any": rounded corners, transparent outside. "maskable" and apple-touch: full bleed, the system crops.
 const rounded = shapes({ width: 0.68, corner: 0.22 });
 const maskable = shapes({ width: 0.54, corner: 0 });
 const apple = shapes({ width: 0.62, corner: 0 });

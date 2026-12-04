@@ -1,13 +1,13 @@
-// Service worker Gen75 Studio. Berkas ini hanya templat: saat build, plugin di
-// tools/pwa/plugin.ts mengganti VERSION dan FILES, lalu menulisnya sebagai dist/sw.js.
+// Gen75 Studio service worker. This file is only a template: at build time the plugin in
+// tools/pwa/plugin.ts fills in VERSION and FILES and writes it out as dist/sw.js.
 //
-// Aturan yang dipegang:
-// - Semua berkas aplikasi disimpan saat instalasi, jadi aplikasi jalan tanpa internet.
-// - Versi baru menunggu. Halaman tidak dimuat ulang sendiri karena bisa terjadi di tengah
-//   penulisan ke keyboard; pengguna yang memutuskan lewat pesan SKIP_WAITING.
-// - Hanya GET dari origin yang sama yang dilayani. Selain itu lewat ke jaringan apa adanya.
-// - Cache yang hilang (dihapus saat tab lain masih memakai worker ini, atau dibuang browser)
-//   diisi ulang tanpa menunggu pemasangan baru.
+// Rules it follows:
+// - Every app file is saved at install time, so the app runs without internet.
+// - A new version waits. The page never reloads on its own, because that could happen in the
+//   middle of a write to the keyboard; the user decides, through a SKIP_WAITING message.
+// - Only same origin GET requests are served. Everything else goes to the network untouched.
+// - A lost cache (removed while another tab still used this worker, or evicted by the browser)
+//   is refilled without waiting for a new install.
 'use strict';
 
 const VERSION = '__VERSION__';
@@ -20,20 +20,20 @@ const shell = new URL('index.html', scope);
 
 const absolute = (path) => new URL(path, scope).href;
 
-// Hanya akar aplikasi dan index.html yang dijawab dengan cangkang aplikasi.
+// Only the app root and index.html are answered with the app shell.
 const isShellPath = (url) => url.pathname === scope.pathname || url.pathname === shell.pathname;
 
-// cache: 'reload' melewati cache HTTP supaya berkas dari satu build tidak tercampur dengan build lain.
+// cache: 'reload' bypasses the HTTP cache so files of one build never mix with another.
 const precache = () =>
   caches.open(CACHE).then((cache) => cache.addAll(FILES.map((path) => new Request(absolute(path), { cache: 'reload' }))));
 
-// Mengisi ulang hanya bila cache-nya tidak ada. Memakai has(), bukan open(), karena open() membuat cache kosong.
+// Refill only when the cache is missing. Uses has(), not open(), because open() creates an empty cache.
 const heal = () => caches.has(CACHE).then((exists) => (exists ? undefined : precache()));
 
-// ignoreVary wajib: server dev menjawab dengan "Vary: Origin", dan skrip modul bertanda crossorigin
-// mengirim header Origin yang tidak ada pada permintaan saat instalasi. Tanpa opsi ini pencocokan
-// meleset dan halaman gagal dimuat saat offline. Aman karena tiap alamat hanya punya satu isi per versi.
-// Mencari lewat caches.match dengan cacheName supaya tidak membuat cache kosong bila cache-nya hilang.
+// ignoreVary is required: the dev server answers with "Vary: Origin", and module scripts marked
+// crossorigin send an Origin header the install time requests did not have. Without it the match
+// misses and the page fails to load offline. Safe because each address has one content per version.
+// Looks up through caches.match with cacheName so a lost cache is not recreated empty.
 const lookup = (request) => caches.match(request, { cacheName: CACHE, ignoreVary: true });
 
 self.addEventListener('install', (event) => {
@@ -75,7 +75,7 @@ self.addEventListener('fetch', (event) => {
 
   if (request.mode === 'navigate') {
     if (!isShellPath(url)) return;
-    // Pemulihan tidak ditunggu: muat kali ini jatuh ke jaringan, muat berikutnya sudah bisa offline.
+    // The refill is not awaited: this load falls back to the network, the next one works offline.
     event.waitUntil(heal().catch(() => undefined));
     event.respondWith(lookup(shell.href).then((hit) => hit || fetch(request)));
     return;

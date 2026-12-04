@@ -21,7 +21,7 @@ export const pwa = createPwa({
 
 let deferredInstall: InstallPromptEvent | null = null;
 
-/** Menawarkan pemasangan sebagai aplikasi; hanya ada setelah browser mengirim beforeinstallprompt. */
+/** Offers installation as an app; available only after the browser sends beforeinstallprompt. */
 export async function promptInstall(): Promise<'accepted' | 'dismissed' | 'unavailable'> {
   const event = deferredInstall;
   if (!event) return 'unavailable';
@@ -31,7 +31,7 @@ export async function promptInstall(): Promise<'accepted' | 'dismissed' | 'unava
   return (await event.userChoice).outcome;
 }
 
-/** Dipanggil sekali saat aplikasi dimuat. Service worker hanya didaftarkan pada build produksi. */
+/** Called once when the app loads. The service worker is registered in production builds only. */
 export function initPwa(): void {
   if (!browser) return;
 

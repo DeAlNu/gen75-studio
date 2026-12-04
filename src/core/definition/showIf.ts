@@ -1,7 +1,7 @@
 /**
- * Evaluator ekspresi showIf milik definisi VIA, mis.
+ * Evaluator for the showIf expressions of a VIA definition, e.g.
  * "{id_qmk_rgb_matrix_effect} != 0 && {id_qmk_rgb_matrix_effect} != 24".
- * Sengaja tidak memakai eval atau Function.
+ * It deliberately avoids eval and Function.
  */
 
 type Token = { t: 'num'; v: number } | { t: 'ref'; id: string } | { t: 'op'; v: string };
@@ -20,9 +20,9 @@ function tokenize(src: string): Token[] {
       i += 1;
     } else if (ch === '{') {
       const end = src.indexOf('}', i);
-      if (end < 0) throw new Error('showIf: kurung kurawal tidak ditutup');
+      if (end < 0) throw new Error('showIf: unclosed brace');
       const id = src.slice(i + 1, end).trim();
-      if (!/^\w+$/.test(id)) throw new Error(`showIf: nama nilai tidak valid "${id}"`);
+      if (!/^\w+$/.test(id)) throw new Error(`showIf: invalid value name "${id}"`);
       out.push({ t: 'ref', id });
       i = end + 1;
     } else if (/\d/.test(ch)) {
@@ -32,7 +32,7 @@ function tokenize(src: string): Token[] {
       i = j;
     } else {
       const op = OPERATORS.find((o) => src.startsWith(o, i));
-      if (!op) throw new Error(`showIf: karakter tidak dikenal "${ch}"`);
+      if (!op) throw new Error(`showIf: unknown character "${ch}"`);
       out.push({ t: 'op', v: op });
       i += op.length;
     }
@@ -111,7 +111,7 @@ export function compileShowIf(src: string): (get: Getter) => boolean {
 
   function parsePrimary(): Node {
     const tk = tokens[pos];
-    if (!tk) throw new Error('showIf: ekspresi berakhir terlalu cepat');
+    if (!tk) throw new Error('showIf: the expression ends too early');
     pos += 1;
     if (tk.t === 'num') {
       const v = tk.v;
@@ -123,14 +123,14 @@ export function compileShowIf(src: string): (get: Getter) => boolean {
     }
     if (tk.v === '(') {
       const inner = parseOr();
-      if (!isOp(')')) throw new Error('showIf: kurung tutup tidak ditemukan');
+      if (!isOp(')')) throw new Error('showIf: missing closing parenthesis');
       pos += 1;
       return inner;
     }
-    throw new Error(`showIf: operator tidak terduga "${tk.v}"`);
+    throw new Error(`showIf: unexpected operator "${tk.v}"`);
   }
 
   const root = parseOr();
-  if (pos !== tokens.length) throw new Error('showIf: ada sisa ekspresi yang tidak terbaca');
+  if (pos !== tokens.length) throw new Error('showIf: unread text after the expression');
   return (get) => root(get) !== 0;
 }

@@ -14,7 +14,7 @@ export interface SnapshotStore {
   list(): Promise<StoredSnapshot[]>;
   add(snapshot: StoredSnapshot): Promise<void>;
   remove(id: string): Promise<void>;
-  /** Menyisakan max snapshot terbaru. */
+  /** Keeps the newest `max` snapshots. */
   prune(max: number): Promise<void>;
 }
 
@@ -60,7 +60,7 @@ export class IndexedDbSnapshotStore implements SnapshotStore {
   }
 }
 
-/** Memakai IndexedDB bila ada; jika tidak (mis. mode privat), jatuh ke memori. */
+/** Uses IndexedDB when available; otherwise (e.g. private mode) falls back to memory. */
 export function createSnapshotStore(): SnapshotStore {
   return typeof indexedDB === 'undefined' ? new MemorySnapshotStore() : new IndexedDbSnapshotStore();
 }

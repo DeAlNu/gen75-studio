@@ -1,3 +1,4 @@
+import { tr } from '../../i18n';
 import type { DeviceDefinition } from '../definition/types';
 import { REPORT_SIZE } from './types';
 import type { Transport } from './types';
@@ -48,8 +49,8 @@ class WebHidTransport implements Transport {
   }
 
   async send(report: Uint8Array): Promise<void> {
-    if (this.closed) throw new Error('perangkat sudah terputus');
-    if (report.length !== REPORT_SIZE) throw new Error(`report harus ${REPORT_SIZE} byte`);
+    if (this.closed) throw new Error(tr('the device is already disconnected', 'perangkat sudah terputus'));
+    if (report.length !== REPORT_SIZE) throw new Error(tr(`a report must be ${REPORT_SIZE} bytes`, `report harus ${REPORT_SIZE} byte`));
     const data = new Uint8Array(REPORT_SIZE);
     data.set(report);
     await this.device.sendReport(0, data);
@@ -77,14 +78,14 @@ async function openDevice(device: HIDDevice): Promise<Transport> {
   return new WebHidTransport(device);
 }
 
-/** Memunculkan dialog pemilihan perangkat. Harus dipanggil dari klik pengguna. */
+/** Shows the device picker. Must be called from a user click. */
 export async function requestWebHid(def: DeviceDefinition): Promise<Transport | null> {
   const picked = await navigator.hid.requestDevice({ filters: [filterFor(def)] });
   const device = picked[0];
   return device ? openDevice(device) : null;
 }
 
-/** Perangkat yang sudah pernah diizinkan, untuk sambung otomatis tanpa dialog. */
+/** A device that was allowed before, for reconnecting without a dialog. */
 export async function findPairedWebHid(def: DeviceDefinition): Promise<Transport | null> {
   const f = filterFor(def);
   const devices = await navigator.hid.getDevices();

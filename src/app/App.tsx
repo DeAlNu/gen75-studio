@@ -19,29 +19,35 @@ import { ConfirmHost } from './confirm';
 import { useUi } from './useUi';
 import type { Tab } from './useUi';
 import { applyTheme, useSettings } from './useSettings';
+import { tr } from '../i18n';
+import { ModeSwitch } from '../components/ModeSwitch';
 
-const TABS: { id: Tab; label: string }[] = [
+const tabs = (): { id: Tab; label: string }[] => [
   { id: 'keymap', label: 'Keymap' },
   { id: 'lighting', label: 'Lighting' },
-  { id: 'functions', label: 'Fungsi Gen 75' },
-  { id: 'macros', label: 'Makro' },
+  { id: 'functions', label: tr('Gen 75 functions', 'Fungsi Gen 75') },
+  { id: 'macros', label: tr('Macros', 'Makro') },
   { id: 'tester', label: 'Tester' },
-  { id: 'profiles', label: 'Profil' },
-  { id: 'compare', label: 'Bandingkan' },
+  { id: 'profiles', label: tr('Profiles', 'Profil') },
+  { id: 'compare', label: tr('Compare', 'Bandingkan') },
   { id: 'backup', label: 'Backup' },
-  { id: 'settings', label: 'Setelan' },
+  { id: 'settings', label: tr('Settings', 'Setelan') },
 ];
 
-/** Bagian yang tetap bisa dibuka tanpa keyboard: pengaturan, profil tersimpan, dan perbandingan. */
+/** Sections only shown in advanced mode. */
+const ADVANCED_TABS: readonly Tab[] = ['compare'];
+
+/** Sections that open without a keyboard: settings, saved profiles and comparison. */
 const OFFLINE_TABS: readonly Tab[] = ['settings', 'profiles', 'compare'];
 
-const STATUS_TEXT = {
-  idle: 'belum terhubung',
-  connecting: 'menyambung',
-  ready: 'terhubung',
-  error: 'gagal menyambung',
-  disconnected: 'terputus',
-} as const;
+const statusText = () =>
+  ({
+    idle: tr('not connected', 'belum terhubung'),
+    connecting: tr('connecting', 'menyambung'),
+    ready: tr('connected', 'terhubung'),
+    error: tr('connection failed', 'gagal menyambung'),
+    disconnected: tr('disconnected', 'terputus'),
+  }) as const;
 
 function viewFor(tab: Tab) {
   switch (tab) {
@@ -78,12 +84,20 @@ export default function App() {
   const canUndo = useApp((s) => s.past.length > 0);
   const canRedo = useApp((s) => s.future.length > 0);
   const theme = useSettings((s) => s.theme);
-  const tab = useUi((s) => s.tab);
+  const lang = useSettings((s) => s.lang);
+  const mode = useSettings((s) => s.mode);
+  const picked = useUi((s) => s.tab);
+  // a section left open in advanced mode has no place in easy mode
+  const tab = mode === 'easy' && ADVANCED_TABS.includes(picked) ? 'profiles' : picked;
   const online = usePwa((s) => s.online);
 
   useEffect(() => {
     applyTheme(theme);
   }, [theme]);
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
 
   useEffect(() => {
     void appStore.getState().loadStored();
@@ -92,7 +106,7 @@ export default function App() {
   useEffect(
     () =>
       pwaStore.subscribe((s, prev) => {
-        if (prev.offline === 'installing' && s.offline === 'ready') appStore.setState({ toast: 'Aplikasi siap dipakai tanpa internet.' });
+        if (prev.offline === 'installing' && s.offline === 'ready') appStore.setState({ toast: tr('The app is ready to use without internet.', 'Aplikasi siap dipakai tanpa internet.') });
       }),
     [],
   );
@@ -111,6 +125,8 @@ export default function App() {
   }, [toast]);
 
   useEffect(() => {
+    // a new section starts at its top, so a banner there is not missed
+    window.scrollTo(0, 0);
     if (tab !== 'lighting') void appStore.getState().flushLighting();
   }, [tab]);
 
@@ -129,42 +145,46 @@ export default function App() {
   const view = OFFLINE_TABS.includes(tab) || ready ? viewFor(tab) : <ConnectScreen />;
 
   return (
-    <div className="app">
+    // a new key redraws everything below in the chosen language
+    <div className="app" key={lang}>
       <header className="top">
         <span className="brand">
           Gen75 <b>Studio</b>
         </span>
         <span className={`pill${ready ? ' on' : ''}`}>
           <span className="dot" aria-hidden="true" />
-          {ready ? `${deviceLabel} · protokol ${protocolVersion}` : STATUS_TEXT[status]}
+          {ready ? `${deviceLabel} · ${tr('protocol', 'protokol')} ${protocolVersion}` : statusText()[status]}
         </span>
         {!online && !NATIVE && <span className="pill warn">offline</span>}
-        {ready && simulated && <span className="pill warn">SIMULASI</span>}
-        {ready && !writable && <span className="pill warn">BACA SAJA</span>}
+        {ready && simulated && <span className="pill warn">{tr('SIMULATION', 'SIMULASI')}</span>}
+        {ready && !writable && <span className="pill warn">{tr('READ ONLY', 'BACA SAJA')}</span>}
         <span className="sp" />
+        <ModeSwitch />
         {ready && (
           <>
             <ProfileSwitcher />
-            <button type="button" className="btn" disabled={!canUndo || busy || !writable} onClick={() => void act.undo()} title="Urungkan (Ctrl+Z)">
+            <button type="button" className="btn" disabled={!canUndo || busy || !writable} onClick={() => void act.undo()} title={tr('Undo (Ctrl+Z)', 'Urungkan (Ctrl+Z)')}>
               Undo
             </button>
-            <button type="button" className="btn" disabled={!canRedo || busy || !writable} onClick={() => void act.redo()} title="Ulangi (Ctrl+Y)">
+            <button type="button" className="btn" disabled={!canRedo || busy || !writable} onClick={() => void act.redo()} title={tr('Redo (Ctrl+Y)', 'Ulangi (Ctrl+Y)')}>
               Redo
             </button>
             <button type="button" className="btn" onClick={() => void act.disconnect()}>
-              Putuskan
+              {tr('Disconnect', 'Putuskan')}
             </button>
           </>
         )}
       </header>
 
       <div className="main">
-        <nav aria-label="Bagian aplikasi">
-          {TABS.map((t) => (
-            <button key={t.id} type="button" aria-current={tab === t.id ? 'page' : undefined} onClick={() => useUi.getState().setTab(t.id)}>
-              {t.label}
-            </button>
-          ))}
+        <nav aria-label={tr('App sections', 'Bagian aplikasi')}>
+          {tabs()
+            .filter((t) => mode === 'advanced' || !ADVANCED_TABS.includes(t.id))
+            .map((t) => (
+              <button key={t.id} type="button" aria-current={tab === t.id ? 'page' : undefined} onClick={() => useUi.getState().setTab(t.id)}>
+                {t.label}
+              </button>
+            ))}
         </nav>
 
         <main>

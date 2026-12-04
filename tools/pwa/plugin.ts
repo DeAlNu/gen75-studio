@@ -10,7 +10,7 @@ export const TEMPLATE_PATH = fileURLToPath(new URL('./sw.template.js', import.me
 const VERSION_MARK = "'__VERSION__'";
 const FILES_MARK = '__FILES__';
 
-/** Daftar berkas hasil build (jalur relatif dengan garis miring), tanpa service worker dan peta sumber. */
+/** Built files (relative paths with forward slashes), without the service worker and source maps. */
 export function listFiles(dir: string): string[] {
   const out: string[] = [];
   const walk = (current: string): void => {
@@ -29,7 +29,7 @@ export function listFiles(dir: string): string[] {
   return out.sort();
 }
 
-/** Sidik jari isi seluruh berkas; berubah bila ada satu byte saja yang berbeda. Tidak bergantung pada urutan. */
+/** Fingerprint of all file contents; changes with a single different byte. Independent of order. */
 export function fingerprint(entries: { path: string; bytes: Uint8Array }[]): string {
   const lines = entries
     .map((e) => `${e.path}:${createHash('sha256').update(e.bytes).digest('hex')}`)
@@ -45,7 +45,7 @@ export function renderWorker(template: string, version: string, files: string[])
   return template.replace(VERSION_MARK, () => JSON.stringify(version)).replace(FILES_MARK, () => JSON.stringify(files, null, 2));
 }
 
-/** Menulis dist/sw.js berisi daftar berkas dan versi dari isi build. Hanya aktif pada build produksi. */
+/** Writes dist/sw.js with the file list and a version from the build. Active in production builds only. */
 export function pwaPlugin(): Plugin {
   let outDir = 'dist';
   return {
@@ -58,7 +58,7 @@ export function pwaPlugin(): Plugin {
       const files = listFiles(outDir);
       if (!files.includes('index.html')) throw new Error('index.html tidak ada di hasil build; service worker tidak dibuat.');
       const template = readFileSync(TEMPLATE_PATH, 'utf8');
-      // Templat ikut dihitung: mengubah logika worker juga menghasilkan versi cache baru.
+      // The template counts too: changing the worker logic also gives a new cache version.
       const entries = files.map((path) => ({ path, bytes: readFileSync(join(outDir, path)) }));
       entries.push({ path: `${WORKER_NAME}.template`, bytes: Buffer.from(template, 'utf8') });
       writeFileSync(join(outDir, WORKER_NAME), renderWorker(template, fingerprint(entries), files));

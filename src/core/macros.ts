@@ -1,11 +1,12 @@
 import { BASIC_BY_CODE } from './keycodes/basic';
+import { tr } from '../i18n';
 
 /**
- * Format makro mengikuti dynamic keymap QMK: tiap makro berakhir byte 0x00.
- * Karakter ASCII 0x20-0x7E diketik apa adanya. Urutan khusus diawali 0x01:
- *   0x01 0x01 kc  ketuk     0x01 0x02 kc  tahan     0x01 0x03 kc  lepas
- *   0x01 0x04 digit... '|'  jeda dalam milidetik
- * Urutan lain tidak dikenal dan disimpan apa adanya sebagai makro "mentah".
+ * The macro format follows QMK dynamic keymap: every macro ends with a 0x00 byte.
+ * ASCII characters 0x20-0x7E are typed as they are. Special sequences start with 0x01:
+ *   0x01 0x01 kc  tap     0x01 0x02 kc  hold     0x01 0x03 kc  release
+ *   0x01 0x04 digits... '|'  delay in milliseconds
+ * Any other sequence is unknown and kept as is, as a "raw" macro.
  */
 
 export class MacroError extends Error {}
@@ -33,16 +34,16 @@ export function serializeAction(a: MacroAction): number[] {
     case 'tap':
     case 'down':
     case 'up':
-      if (!isMacroKey(a.keycode)) throw new MacroError(`keycode makro tidak valid: ${a.keycode}`);
+      if (!isMacroKey(a.keycode)) throw new MacroError(tr(`invalid macro keycode: ${a.keycode}`, `keycode makro tidak valid: ${a.keycode}`));
       return [PREFIX, OP[a.kind], a.keycode];
     case 'delay':
-      if (!Number.isInteger(a.ms) || a.ms < 1 || a.ms > MAX_DELAY_MS) throw new MacroError(`jeda harus 1-${MAX_DELAY_MS} ms`);
+      if (!Number.isInteger(a.ms) || a.ms < 1 || a.ms > MAX_DELAY_MS) throw new MacroError(tr(`a delay must be 1-${MAX_DELAY_MS} ms`, `jeda harus 1-${MAX_DELAY_MS} ms`));
       return [PREFIX, OP.delay, ...Array.from(String(a.ms), (c) => c.charCodeAt(0)), PIPE];
     case 'text': {
       const out: number[] = [];
       for (const ch of a.text) {
         const c = ch.charCodeAt(0);
-        if (ch.length !== 1 || !isPlainChar(c)) throw new MacroError(`karakter tidak didukung dalam teks makro: "${ch}"`);
+        if (ch.length !== 1 || !isPlainChar(c)) throw new MacroError(tr(`character not supported in macro text: "${ch}"`, `karakter tidak didukung dalam teks makro: "${ch}"`));
         out.push(c);
       }
       return out;
@@ -52,7 +53,7 @@ export function serializeAction(a: MacroAction): number[] {
 
 export function serializeEntry(e: MacroEntry): number[] {
   if (e.kind === 'raw') return e.bytes;
-  // makro yang tidak diubah dipertahankan byte demi byte
+  // an unchanged macro is kept byte for byte
   if (e.original) return e.original;
   return e.actions.flatMap(serializeAction);
 }
@@ -116,7 +117,7 @@ export function parseMacroBuffer(buffer: Uint8Array, count: number): MacroEntry[
   return entries;
 }
 
-/** Panjang byte sebuah entri; entri yang tidak valid dihitung 0 karena tidak bisa ditulis. */
+/** Byte length of an entry; an invalid entry counts as 0 because it cannot be written. */
 function entryLength(e: MacroEntry): number {
   try {
     return serializeEntry(e).length;
@@ -125,17 +126,19 @@ function entryLength(e: MacroEntry): number {
   }
 }
 
-/** Byte yang terpakai: isi semua makro ditambah pemisah antar makro. */
+/** Bytes used: the content of every macro plus the separators between them. */
 export function macroUsage(entries: readonly MacroEntry[], size: number): { used: number; size: number; fits: boolean } {
   const used = entries.reduce((a, e) => a + entryLength(e), 0) + Math.max(0, entries.length - 1);
-  // satu byte nol di ujung dipertahankan sebagai penutup makro terakhir
+  // one trailing zero byte is kept to close the last macro
   return { used, size, fits: used + 1 <= size };
 }
 
 export function encodeMacroBuffer(entries: readonly MacroEntry[], size: number): Uint8Array {
   const parts = entries.map(serializeEntry);
   const usage = macroUsage(entries, size);
-  if (!usage.fits) throw new MacroError(`Memori makro penuh: butuh ${usage.used + 1} byte, tersedia ${size}.`);
+  if (!usage.fits) {
+    throw new MacroError(tr(`Macro memory is full: ${usage.used + 1} bytes needed, ${size} available.`, `Memori makro penuh: butuh ${usage.used + 1} byte, tersedia ${size}.`));
+  }
   const buf = new Uint8Array(size);
   let pos = 0;
   parts.forEach((p, i) => {
@@ -159,15 +162,15 @@ export function actionLabel(a: MacroAction): string {
   const key = (kc: number): string => BASIC_BY_CODE.get(kc)?.label ?? `0x${kc.toString(16)}`;
   switch (a.kind) {
     case 'tap':
-      return `Ketuk ${key(a.keycode)}`;
+      return `${tr('Tap', 'Ketuk')} ${key(a.keycode)}`;
     case 'down':
-      return `Tahan ${key(a.keycode)}`;
+      return `${tr('Hold', 'Tahan')} ${key(a.keycode)}`;
     case 'up':
-      return `Lepas ${key(a.keycode)}`;
+      return `${tr('Release', 'Lepas')} ${key(a.keycode)}`;
     case 'delay':
-      return `Jeda ${a.ms} ms`;
+      return `${tr('Delay', 'Jeda')} ${a.ms} ms`;
     case 'text':
-      return `Ketik "${a.text}"`;
+      return `${tr('Type', 'Ketik')} "${a.text}"`;
   }
 }
 
@@ -177,7 +180,7 @@ export interface RecordedEvent {
   t: number;
 }
 
-/** Mengubah rangkaian tekan dan lepas tombol menjadi aksi makro. */
+/** Turns a series of key presses and releases into macro actions. */
 export class MacroRecorder {
   private readonly events: RecordedEvent[] = [];
   private readonly held = new Set<number>();

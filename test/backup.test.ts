@@ -14,8 +14,8 @@ async function sample(): Promise<{ backup: Backup; keymap: Uint16Array[] }> {
 const parse = (b: unknown, maxLayers = 4) => parseBackup(JSON.stringify(b), gen75, maxLayers);
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
-describe('createBackup dan parseBackup', () => {
-  it('menulis identitas perangkat dan keymap heksadesimal', async () => {
+describe('createBackup and parseBackup', () => {
+  it('writes the device identity and a hex keymap', async () => {
     const { backup } = await sample();
     expect(backup.schemaVersion).toBe(1);
     expect(backup.device).toMatchObject({ vendorId: '0x36B0', productId: '0x3077', matrix: { rows: 6, cols: 16 }, protocolVersion: 12 });
@@ -25,7 +25,7 @@ describe('createBackup dan parseBackup', () => {
     expect(backup.createdAt).toBe('2026-11-08T00:00:00.000Z');
   });
 
-  it('bolak-balik tanpa perubahan isi', async () => {
+  it('round trips without changing the content', async () => {
     const { backup, keymap } = await sample();
     const r = parse(backup);
     expect(r.ok).toBe(true);
@@ -35,24 +35,24 @@ describe('createBackup dan parseBackup', () => {
     }
   });
 
-  it('menolak berkas yang bukan JSON atau skema berbeda', async () => {
+  it('rejects files that are not JSON or use another schema', async () => {
     const { backup } = await sample();
-    expect(parseBackup('bukan json', gen75, 4)).toMatchObject({ ok: false, error: expect.stringMatching(/JSON/) });
-    expect(parse({ ...backup, schemaVersion: 2 })).toMatchObject({ ok: false, error: expect.stringMatching(/skema/) });
+    expect(parseBackup('not json', gen75, 4)).toMatchObject({ ok: false, error: expect.stringMatching(/JSON/) });
+    expect(parse({ ...backup, schemaVersion: 2 })).toMatchObject({ ok: false, error: expect.stringMatching(/schema/) });
     expect(parse(null).ok).toBe(false);
   });
 
-  it('menolak backup dari perangkat lain', async () => {
+  it('rejects a backup from another device', async () => {
     const { backup } = await sample();
     const wrongId = clone(backup);
     wrongId.device.vendorId = '0x1234';
     expect(parse(wrongId)).toMatchObject({ ok: false, error: expect.stringMatching(/VID\/PID/) });
     const wrongMatrix = clone(backup);
     wrongMatrix.device.matrix = { rows: 5, cols: 15 };
-    expect(parse(wrongMatrix)).toMatchObject({ ok: false, error: expect.stringMatching(/matriks/) });
+    expect(parse(wrongMatrix)).toMatchObject({ ok: false, error: expect.stringMatching(/matrix/) });
   });
 
-  it('menolak layer berlebih, panjang salah, dan keycode tidak valid', async () => {
+  it('rejects extra layers, wrong lengths and invalid keycodes', async () => {
     const { backup } = await sample();
     expect(parse(backup, 3)).toMatchObject({ ok: false, error: expect.stringMatching(/4 layer/) });
 
@@ -62,22 +62,22 @@ describe('createBackup dan parseBackup', () => {
 
     const badHex = clone(backup);
     badHex.keymap.layers[0]![0] = 'ESC';
-    expect(parse(badHex)).toMatchObject({ ok: false, error: expect.stringMatching(/format keycode/) });
+    expect(parse(badHex)).toMatchObject({ ok: false, error: expect.stringMatching(/keycode format/) });
 
     const bootloader = clone(backup);
     bootloader.keymap.layers[0]![0] = '0x7C00';
-    expect(parse(bootloader)).toMatchObject({ ok: false, error: expect.stringMatching(/di luar rentang/) });
+    expect(parse(bootloader)).toMatchObject({ ok: false, error: expect.stringMatching(/outside the known ranges/) });
   });
 
-  it('memeriksa nilai lighting terhadap definisi', async () => {
+  it('checks lighting values against the definition', async () => {
     const { backup } = await sample();
     const unknown = clone(backup);
     unknown.lighting = { id_tidak_ada: 1 };
-    expect(parse(unknown)).toMatchObject({ ok: false, error: expect.stringMatching(/tidak dikenal/) });
+    expect(parse(unknown)).toMatchObject({ ok: false, error: expect.stringMatching(/Unknown lighting value/) });
 
     const outOfRange = clone(backup);
     outOfRange.lighting = { id_qmk_rgb_matrix_brightness: 999 };
-    expect(parse(outOfRange)).toMatchObject({ ok: false, error: expect.stringMatching(/tidak valid/) });
+    expect(parse(outOfRange)).toMatchObject({ ok: false, error: expect.stringMatching(/not valid/) });
 
     const none = clone(backup);
     none.lighting = null;
@@ -85,13 +85,13 @@ describe('createBackup dan parseBackup', () => {
   });
 });
 
-describe('diffKeymap dan diffLighting', () => {
-  it('tidak menghasilkan perubahan untuk isi yang sama', async () => {
+describe('diffKeymap and diffLighting', () => {
+  it('reports no change for identical content', async () => {
     const { backup, keymap } = await sample();
     expect(diffKeymap(gen75, keymap, backupKeymap(backup))).toEqual([]);
   });
 
-  it('melaporkan satu perubahan beserta nilai lama dan baru', async () => {
+  it('reports one change with its old and new value', async () => {
     const { backup, keymap } = await sample();
     const edited = clone(backup);
     edited.keymap.layers[1]![1 * 16 + 1] = '0x0004';
@@ -101,14 +101,14 @@ describe('diffKeymap dan diffLighting', () => {
     expect(gen75.keys[changes[0]!.keyIndex]).toMatchObject({ row: 1, col: 1 });
   });
 
-  it('mengabaikan slot matriks yang tidak punya tombol', async () => {
+  it('ignores matrix slots that have no key', async () => {
     const { backup, keymap } = await sample();
     const edited = clone(backup);
     edited.keymap.layers[0]![0 * 16 + 13] = '0x0004';
     expect(diffKeymap(gen75, keymap, backupKeymap(edited))).toEqual([]);
   });
 
-  it('membandingkan nilai lighting', () => {
+  it('compares lighting values', () => {
     const a = { id_qmk_rgb_matrix_brightness: 10, id_qmk_rgb_matrix_color: [1, 2] };
     expect(diffLighting(a, { ...a })).toEqual([]);
     expect(diffLighting(a, { ...a, id_qmk_rgb_matrix_brightness: 20 })).toEqual([{ id: 'id_qmk_rgb_matrix_brightness', to: 20 }]);

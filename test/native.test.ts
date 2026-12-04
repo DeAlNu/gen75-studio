@@ -10,7 +10,7 @@ import { ALLOWED_COMMANDS } from '../src/core/via/commands';
 
 const DEVICE: NativeDevice = { path: 'hid#1', product: 'Gen75', vendorId: gen75.vendorId, productId: gen75.productId };
 
-/** Jembatan palsu yang meneruskan report ke perangkat simulasi. */
+/** Fake bridge that forwards reports to the simulated device. */
 function fakeHid(devices: NativeDevice[] = [DEVICE]) {
   const mock = new MockViaDevice(gen75);
   const sent: number[][] = [];
@@ -34,12 +34,12 @@ function fakeHid(devices: NativeDevice[] = [DEVICE]) {
   return { hid, sent, closed, devices, emit: (event: NativeEvent) => emit(event) };
 }
 
-describe('transport native', () => {
-  it('mengembalikan null bila keyboard tidak terpasang', async () => {
+describe('native transport', () => {
+  it('returns null when no keyboard is attached', async () => {
     expect(await openNative(fakeHid([]).hid, gen75)).toBeNull();
   });
 
-  it('menjalankan sesi perangkat lengkap lewat jembatan', async () => {
+  it('runs a full device session through the bridge', async () => {
     const fake = fakeHid();
     const transport = await openNative(fake.hid, gen75);
     expect(transport?.label).toBe('Gen75');
@@ -48,12 +48,12 @@ describe('transport native', () => {
     expect(fake.sent.every((r) => r.length === REPORT_SIZE)).toBe(true);
   });
 
-  it('menolak report dengan panjang salah', async () => {
+  it('rejects a report of the wrong length', async () => {
     const transport = await openNative(fakeHid().hid, gen75);
     await expect(transport!.send(new Uint8Array(3))).rejects.toThrow('32 byte');
   });
 
-  it('memberi tahu sekali saat perangkat dicabut, lalu menolak kirim', async () => {
+  it('reports unplugging once, then refuses to send', async () => {
     const fake = fakeHid();
     const transport = await openNative(fake.hid, gen75);
     const onClose = vi.fn();
@@ -64,7 +64,7 @@ describe('transport native', () => {
     await expect(transport!.send(new Uint8Array(REPORT_SIZE))).rejects.toThrow('disconnected');
   });
 
-  it('menutup handle native sekali saja', async () => {
+  it('closes the native handle only once', async () => {
     const fake = fakeHid();
     const transport = await openNative(fake.hid, gen75);
     await transport!.close();
@@ -73,10 +73,10 @@ describe('transport native', () => {
   });
 });
 
-describe('pemantau colokan native', () => {
+describe('native plug watcher', () => {
   afterEach(() => vi.useRealTimers());
 
-  it('hanya memberi tahu saat keyboard muncul kembali', async () => {
+  it('reports only when the keyboard shows up again', async () => {
     vi.useFakeTimers();
     const fake = fakeHid();
     const onAppear = vi.fn();
@@ -100,8 +100,8 @@ describe('pemantau colokan native', () => {
   });
 });
 
-describe('daftar putih perintah di sisi Rust', () => {
-  it('sama persis dengan daftar di sisi TypeScript', () => {
+describe('command allowlist on the Rust side', () => {
+  it('matches the TypeScript list exactly', () => {
     const source = readFileSync(new URL('../src-tauri/src/hid.rs', import.meta.url), 'utf8');
     const body = /const ALLOWED_COMMANDS: \[u8; \d+\] = \[([^\]]+)\]/.exec(source)?.[1] ?? '';
     const commands = body

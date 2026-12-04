@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { create } from 'zustand';
+import { tr } from '../i18n';
 
 interface ConfirmRequest {
   title: string;
@@ -51,7 +52,7 @@ export function ConfirmHost() {
           <p>{request.message}</p>
           <div className="actions">
             <button type="button" className="btn" autoFocus={request.danger} onClick={() => finish(false)}>
-              Batal
+              {tr('Cancel', 'Batal')}
             </button>
             <button type="button" className={`btn ${request.danger ? 'danger' : 'primary'}`} autoFocus={!request.danger} onClick={() => finish(true)}>
               {request.confirmLabel}

@@ -13,13 +13,13 @@ const snap = (n: number): StoredSnapshot => {
 };
 
 describe('MemorySnapshotStore', () => {
-  it('mengurutkan dari yang terbaru', async () => {
+  it('lists newest first', async () => {
     const store = new MemorySnapshotStore();
     for (const n of [1, 3, 2]) await store.add(snap(n));
     expect((await store.list()).map((s) => s.id)).toEqual(['s3', 's2', 's1']);
   });
 
-  it('menyisakan snapshot terbaru saja saat dipangkas', async () => {
+  it('keeps only the newest when pruning', async () => {
     const store = new MemorySnapshotStore();
     for (let n = 1; n <= 12; n += 1) await store.add(snap(n));
     await store.prune(10);
@@ -30,7 +30,7 @@ describe('MemorySnapshotStore', () => {
     expect(ids).not.toContain('s2');
   });
 
-  it('menghapus satu snapshot', async () => {
+  it('removes one snapshot', async () => {
     const store = new MemorySnapshotStore();
     await store.add(snap(1));
     await store.add(snap(2));
@@ -39,22 +39,22 @@ describe('MemorySnapshotStore', () => {
   });
 });
 
-describe('warna', () => {
-  it('mengubah hue dan saturasi ke hex', () => {
+describe('color', () => {
+  it('turns hue and saturation into hex', () => {
     expect(hsToHex(0, 255)).toBe('#ff0000');
     expect(hsToHex(85, 255)).toBe('#00ff00');
     expect(hsToHex(170, 255)).toBe('#0000ff');
     expect(hsToHex(0, 0)).toBe('#ffffff');
   });
 
-  it('mengubah hex ke hue dan saturasi', () => {
+  it('turns hex into hue and saturation', () => {
     expect(hexToHs('#ff0000')).toEqual([0, 255]);
     expect(hexToHs('#00ff00')).toEqual([85, 255]);
     expect(hexToHs('#ffffff')).toEqual([0, 0]);
     expect(() => hexToHs('merah')).toThrow();
   });
 
-  it('bolak-balik dengan selisih paling banyak 2', () => {
+  it('round trips within a difference of 2', () => {
     for (const [h, s] of [[10, 255], [100, 200], [200, 128], [250, 255]] as const) {
       const [h2, s2] = hexToHs(hsToHex(h, s));
       expect(Math.abs(h2 - h)).toBeLessThanOrEqual(2);

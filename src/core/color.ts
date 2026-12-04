@@ -1,4 +1,6 @@
-/** Hue dan saturasi QMK berskala 0-255. Nilai (kecerahan) diatur terpisah. */
+import { tr } from '../i18n';
+
+/** QMK hue and saturation are scaled 0-255. Value (brightness) is set separately. */
 
 export function hsToHex(hue: number, sat: number): string {
   const h = (hue / 255) * 360;
@@ -24,7 +26,7 @@ export function hsToHex(hue: number, sat: number): string {
 
 export function hexToHs(hex: string): [number, number] {
   const m = /^#([0-9a-f]{6})$/i.exec(hex);
-  if (!m) throw new Error(`warna tidak valid: ${hex}`);
+  if (!m) throw new Error(tr(`invalid color: ${hex}`, `warna tidak valid: ${hex}`));
   const n = Number.parseInt(m[1] as string, 16);
   const r = ((n >> 16) & 255) / 255;
   const g = ((n >> 8) & 255) / 255;

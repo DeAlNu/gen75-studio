@@ -40,7 +40,7 @@ export class IndexedDbProfileStore implements ProfileStore {
   }
 }
 
-/** Memakai IndexedDB bila ada; jika tidak (mis. mode privat), jatuh ke memori. */
+/** Uses IndexedDB when available; otherwise (e.g. private mode) falls back to memory. */
 export function createProfileStore(): ProfileStore {
   return typeof indexedDB === 'undefined' ? new MemoryProfileStore() : new IndexedDbProfileStore();
 }

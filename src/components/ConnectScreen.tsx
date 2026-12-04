@@ -1,6 +1,7 @@
 import { NATIVE } from '../platform/env';
 import { hid } from '../platform/hid';
 import { appStore, useApp } from '../state/app';
+import { tr } from '../i18n';
 
 export function ConnectScreen() {
   const status = useApp((s) => s.status);
@@ -11,20 +12,23 @@ export function ConnectScreen() {
 
   return (
     <section className="connect">
-      <h1>Sambungkan keyboard Gen 75</h1>
+      <h1>{tr('Connect your Gen 75 keyboard', 'Sambungkan keyboard Gen 75')}</h1>
       <p className="lead">
-        Aplikasi membaca dan mengubah keymap serta lighting langsung lewat kabel USB. Sebelum mengubah apa pun, keadaan keyboard disimpan sebagai
-        snapshot di {NATIVE ? 'komputer ini' : 'browser ini'}.
+        {tr(
+          'The app reads and changes the keymap and lighting directly over the USB cable. Before anything is changed, the keyboard state is saved as a snapshot ',
+          'Aplikasi membaca dan mengubah keymap serta lighting langsung lewat kabel USB. Sebelum mengubah apa pun, keadaan keyboard disimpan sebagai snapshot ',
+        )}
+        {NATIVE ? tr('on this computer.', 'di komputer ini.') : tr('in this browser.', 'di browser ini.')}
       </p>
 
       {!supported && (
         <div className="notice bad" role="alert">
-          Browser ini tidak mendukung WebHID. Pakai Chrome atau Edge versi terbaru.
+          {tr('This browser does not support WebHID. Use a current Chrome or Edge.', 'Browser ini tidak mendukung WebHID. Pakai Chrome atau Edge versi terbaru.')}
         </div>
       )}
       {status === 'disconnected' && (
         <div className="notice" role="status">
-          Keyboard terputus. Sambungkan ulang kabelnya, lalu klik Sambungkan.
+          {tr('The keyboard was disconnected. Plug the cable back in, then click Connect.', 'Keyboard terputus. Sambungkan ulang kabelnya, lalu klik Sambungkan.')}
         </div>
       )}
       {status === 'error' && error && (
@@ -34,21 +38,30 @@ export function ConnectScreen() {
       )}
 
       <ol className="steps">
-        <li>Sambungkan keyboard lewat kabel USB (mode kabel).</li>
-        <li>Tutup tab VIA dan aplikasi lain yang memakai keyboard.</li>
-        <li>{NATIVE ? 'Klik Sambungkan.' : 'Klik Sambungkan, lalu pilih perangkat di dialog browser.'}</li>
+        <li>{tr('Connect the keyboard with the USB cable (wired mode).', 'Sambungkan keyboard lewat kabel USB (mode kabel).')}</li>
+        <li>{tr('Close VIA tabs and other apps that use the keyboard.', 'Tutup tab VIA dan aplikasi lain yang memakai keyboard.')}</li>
+        <li>
+          {NATIVE
+            ? tr('Click Connect.', 'Klik Sambungkan.')
+            : tr('Click Connect, then pick the device in the browser dialog.', 'Klik Sambungkan, lalu pilih perangkat di dialog browser.')}
+        </li>
       </ol>
 
       <div className="row">
         <button type="button" className="btn primary" disabled={!supported || connecting} onClick={() => void act.connectDevice()}>
-          {connecting ? 'Menyambung...' : 'Sambungkan keyboard'}
+          {connecting ? tr('Connecting...', 'Menyambung...') : tr('Connect keyboard', 'Sambungkan keyboard')}
         </button>
         <button type="button" className="btn" disabled={connecting} onClick={() => void act.connectMock()}>
-          Coba tanpa keyboard (simulasi)
+          {tr('Try without a keyboard (simulation)', 'Coba tanpa keyboard (simulasi)')}
         </button>
       </div>
 
-      <p className="fine">Versi awal: belum diuji pada keyboard fisik. Mode simulasi memakai perangkat palsu di dalam aplikasi ini.</p>
+      <p className="fine">
+        {tr(
+          'Early version: writing to a real keyboard has not been tested yet. Simulation mode uses a fake device inside this app.',
+          'Versi awal: penulisan ke keyboard fisik belum diuji. Mode simulasi memakai perangkat palsu di dalam aplikasi ini.',
+        )}
+      </p>
     </section>
   );
 }

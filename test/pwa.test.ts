@@ -11,13 +11,13 @@ import { createPwaStore } from '../src/pwa/status';
 const bytes = (text: string): Uint8Array => new TextEncoder().encode(text);
 const template = readFileSync(TEMPLATE_PATH, 'utf8');
 
-describe('plugin: daftar berkas dan sidik jari', () => {
+describe('plugin: file list and fingerprint', () => {
   const dirs: string[] = [];
   afterEach(() => {
     for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
   });
 
-  it('listFiles mengurutkan, memakai garis miring, dan melewati sw.js serta peta sumber', () => {
+  it('listFiles sorts, uses forward slashes and skips sw.js and source maps', () => {
     const dir = mkdtempSync(join(tmpdir(), 'gen75-pwa-'));
     dirs.push(dir);
     mkdirSync(join(dir, 'assets'));
@@ -29,7 +29,7 @@ describe('plugin: daftar berkas dan sidik jari', () => {
     expect(listFiles(dir)).toEqual(['assets/a.css', 'assets/b.js', 'index.html']);
   });
 
-  it('fingerprint tidak bergantung pada urutan dan berubah bila isi atau nama berubah', () => {
+  it('fingerprint ignores order and changes with content or file name', () => {
     const a = { path: 'a.js', bytes: bytes('satu') };
     const b = { path: 'b.js', bytes: bytes('dua') };
     const base = fingerprint([a, b]);
@@ -40,7 +40,7 @@ describe('plugin: daftar berkas dan sidik jari', () => {
     expect(fingerprint([a])).not.toBe(base);
   });
 
-  it('renderWorker mengganti kedua penanda dan menghasilkan JavaScript yang valid', () => {
+  it('renderWorker fills both markers and produces valid JavaScript', () => {
     const out = renderWorker(template, 'abc123', ['index.html', 'assets/x.js']);
     expect(out).toContain('const VERSION = "abc123";');
     expect(out).not.toContain('__VERSION__');
@@ -48,11 +48,11 @@ describe('plugin: daftar berkas dan sidik jari', () => {
     expect(() => new vm.Script(out)).not.toThrow();
   });
 
-  it('renderWorker menolak templat yang kehilangan penanda', () => {
+  it('renderWorker rejects a template that lost a marker', () => {
     expect(() => renderWorker('const VERSION = 1;', 'v', [])).toThrow();
   });
 
-  it('awalan cache di templat sama dengan yang dipakai halaman', () => {
+  it('uses the same cache prefix in the template and the page', () => {
     expect(template).toContain(`const PREFIX = '${CACHE_PREFIX}';`);
   });
 });
@@ -93,7 +93,7 @@ function loadWorker(version: string, shared: Map<string, Map<string, string>> = 
       shared.set(name, entries);
       return {
         async addAll(list: FakeRequest[]) {
-          if (failAddAll) throw new Error('unduhan gagal');
+          if (failAddAll) throw new Error('download failed');
           for (const r of list) entries.set(r.url, `isi:${r.url}`);
         },
       };
@@ -101,9 +101,9 @@ function loadWorker(version: string, shared: Map<string, Map<string, string>> = 
     async has(name: string) {
       return shared.has(name);
     },
-    // Seperti CacheStorage.match dengan cacheName: tidak membuat cache yang belum ada.
-    // Meniru server yang menjawab "Vary: Origin": permintaan yang membawa header Origin
-    // (skrip modul crossorigin) hanya cocok bila ignoreVary menyala.
+    // Like CacheStorage.match with cacheName: does not create a missing cache.
+    // Mimics a server answering "Vary: Origin": a request carrying an Origin header
+    // (a crossorigin module script) matches only with ignoreVary on.
     async match(req: string | { url: string; origin?: boolean }, options?: { cacheName?: string; ignoreVary?: boolean }) {
       const entries = options?.cacheName ? shared.get(options.cacheName) : undefined;
       if (!entries) return undefined;
@@ -163,7 +163,7 @@ function loadWorker(version: string, shared: Map<string, Map<string, string>> = 
     for (const l of listeners.message ?? []) l({ data, ports, waitUntil: (p) => pending.push(p) });
   };
 
-  /** Menunggu pekerjaan latar (waitUntil) yang dipicu event fetch atau message. */
+  /** Waits for background work (waitUntil) started by a fetch or message event. */
   const settle = async (): Promise<void> => {
     await Promise.all(pending.splice(0));
   };
@@ -183,8 +183,8 @@ function loadWorker(version: string, shared: Map<string, Map<string, string>> = 
   };
 }
 
-describe('service worker hasil render', () => {
-  it('instalasi menyimpan semua berkas dengan alamat mutlak dan cache: reload, tanpa skipWaiting otomatis', async () => {
+describe('rendered service worker', () => {
+  it('install saves every file by absolute address with cache: reload, without skipWaiting', async () => {
     const w = loadWorker('v1');
     await w.lifecycle('install');
     const cache = w.shared.get(`${CACHE_PREFIX}v1`);
@@ -193,7 +193,7 @@ describe('service worker hasil render', () => {
     expect(w.calls.skipWaiting).toBe(0);
   });
 
-  it('aktivasi hanya menghapus cache lama milik aplikasi ini, lalu mengambil alih halaman', async () => {
+  it('activate removes only old caches of this app, then claims the pages', async () => {
     const shared = new Map<string, Map<string, string>>([
       [`${CACHE_PREFIX}lama`, new Map()],
       [`${CACHE_PREFIX}v2`, new Map()],
@@ -205,7 +205,7 @@ describe('service worker hasil render', () => {
     expect(w.calls.claim).toBe(1);
   });
 
-  it('navigasi ke akar dan index.html dijawab cangkang dari cache, query diabaikan', async () => {
+  it('answers root and index.html navigation with the cached shell, ignoring the query', async () => {
     const w = loadWorker('v1');
     await w.lifecycle('install');
     expect(await w.request(SCOPE, 'navigate')).toEqual({ from: 'cache', url: `${SCOPE}index.html` });
@@ -213,54 +213,54 @@ describe('service worker hasil render', () => {
     expect(w.fetched).toEqual([]);
   });
 
-  it('navigasi ke halaman lain di dalam scope tidak dibelokkan ke cangkang', async () => {
+  it('does not redirect other pages in scope to the shell', async () => {
     const w = loadWorker('v1');
     await w.lifecycle('install');
     expect(await w.request(`${SCOPE}tools/probe/index.html`, 'navigate')).toBe('dilewatkan');
   });
 
-  it('berkas yang disimpan dijawab dari cache, yang tidak ada diambil dari jaringan', async () => {
+  it('serves saved files from the cache and fetches the rest', async () => {
     const w = loadWorker('v1');
     await w.lifecycle('install');
     expect(await w.request(`${SCOPE}assets/app-1.js`)).toEqual({ from: 'cache', url: `${SCOPE}assets/app-1.js` });
     expect(await w.request(`${SCOPE}assets/lain.js`)).toEqual({ from: 'network', url: `${SCOPE}assets/lain.js` });
   });
 
-  it('skrip modul yang membawa header Origin tetap cocok walau server memakai Vary: Origin', async () => {
+  it('still matches module scripts with an Origin header when the server sends Vary: Origin', async () => {
     const w = loadWorker('v1');
     await w.lifecycle('install');
     expect(await w.request(`${SCOPE}assets/app-1.js`, 'cors', 'GET', true)).toEqual({ from: 'cache', url: `${SCOPE}assets/app-1.js` });
     expect(w.fetched).toEqual([]);
   });
 
-  it('permintaan non-GET dan lintas origin tidak disentuh', async () => {
+  it('leaves non GET and cross origin requests alone', async () => {
     const w = loadWorker('v1');
     await w.lifecycle('install');
     expect(await w.request(`${SCOPE}assets/app-1.js`, 'cors', 'POST')).toBe('dilewatkan');
     expect(await w.request('https://lain.test/app/assets/app-1.js')).toBe('dilewatkan');
   });
 
-  it('hanya membaca cache versinya sendiri, bukan cache versi lain', async () => {
+  it('reads only the cache of its own version', async () => {
     const shared = new Map<string, Map<string, string>>([[`${CACHE_PREFIX}lama`, new Map([[`${SCOPE}index.html`, 'lama']])]]);
     const w = loadWorker('baru', shared);
     expect(await w.request(SCOPE, 'navigate')).toEqual({ from: 'network', url: SCOPE });
   });
 
-  it('cache yang hilang diisi ulang saat navigasi, tanpa membuat cache kosong lebih dulu', async () => {
+  it('refills a lost cache on navigation without creating an empty one first', async () => {
     const w = loadWorker('v1');
     await w.lifecycle('install');
     w.shared.delete(`${CACHE_PREFIX}v1`);
-    // permintaan biasa tidak boleh membuat cache kosong
+    // an ordinary request must not create an empty cache
     expect(await w.request(`${SCOPE}assets/app-1.js`)).toEqual({ from: 'network', url: `${SCOPE}assets/app-1.js` });
     expect(w.shared.has(`${CACHE_PREFIX}v1`)).toBe(false);
-    // navigasi jatuh ke jaringan, lalu cache diisi ulang di latar
+    // navigation falls back to the network, then the cache is refilled in the background
     expect(await w.request(SCOPE, 'navigate')).toEqual({ from: 'network', url: SCOPE });
     await w.settle();
     expect([...(w.shared.get(`${CACHE_PREFIX}v1`)?.keys() ?? [])]).toEqual(FILES.map((f) => `${SCOPE}${f}`));
     expect(await w.request(SCOPE, 'navigate')).toEqual({ from: 'cache', url: `${SCOPE}index.html` });
   });
 
-  it('cache yang masih ada tidak diunduh ulang saat navigasi', async () => {
+  it('does not download again while the cache exists', async () => {
     const w = loadWorker('v1');
     await w.lifecycle('install');
     const before = w.requests.length;
@@ -269,14 +269,14 @@ describe('service worker hasil render', () => {
     expect(w.requests.length).toBe(before);
   });
 
-  it('pemulihan yang gagal tidak membuat navigasi gagal', async () => {
+  it('a failed refill does not fail the navigation', async () => {
     const w = loadWorker('v1');
     w.failDownloads();
     expect(await w.request(SCOPE, 'navigate')).toEqual({ from: 'network', url: SCOPE });
     await expect(w.settle()).resolves.toBeUndefined();
   });
 
-  it('HEAL mengisi ulang cache dan melaporkan hasilnya lewat port', async () => {
+  it('HEAL refills the cache and reports through the port', async () => {
     const w = loadWorker('v1');
     const replies: unknown[] = [];
     w.message({ type: 'HEAL' }, [{ postMessage: (m: unknown) => replies.push(m) }]);
@@ -285,7 +285,7 @@ describe('service worker hasil render', () => {
     expect(replies).toEqual([{ ok: true }]);
   });
 
-  it('HEAL melaporkan gagal bila unduhan gagal', async () => {
+  it('HEAL reports failure when a download fails', async () => {
     const w = loadWorker('v1');
     w.failDownloads();
     const replies: unknown[] = [];
@@ -294,16 +294,16 @@ describe('service worker hasil render', () => {
     expect(replies).toEqual([{ ok: false }]);
   });
 
-  it('SKIP_WAITING memanggil skipWaiting, pesan lain tidak', () => {
+  it('SKIP_WAITING calls skipWaiting, other messages do not', () => {
     const w = loadWorker('v1');
-    w.message({ type: 'tidak-dikenal' });
+    w.message({ type: 'unrecognized' });
     w.message(null);
     expect(w.calls.skipWaiting).toBe(0);
     w.message({ type: 'SKIP_WAITING' });
     expect(w.calls.skipWaiting).toBe(1);
   });
 
-  it('VERSION dijawab lewat port pesan', () => {
+  it('answers VERSION through the message port', () => {
     const w = loadWorker('v9');
     const replies: unknown[] = [];
     w.message({ type: 'VERSION' }, [{ postMessage: (m) => replies.push(m) }]);
@@ -314,7 +314,7 @@ describe('service worker hasil render', () => {
 class FakeWorker implements WorkerLike {
   state: string;
   messages: unknown[] = [];
-  /** Hasil pengisian ulang cache yang dilaporkan worker; dapat juga mengubah keadaan cache palsu. */
+  /** Refill result reported by the worker; may also change the fake cache state. */
   onHeal: () => boolean = () => true;
   private listeners: (() => void)[] = [];
   constructor(state = 'installing') {
@@ -325,7 +325,7 @@ class FakeWorker implements WorkerLike {
     const port = transfer?.[0] as MessagePort | undefined;
     const type = (message as { type?: string }).type;
     if (port && type === 'VERSION') {
-      port.postMessage({ version: 'cache-uji' });
+      port.postMessage({ version: 'test-cache' });
       port.close();
     } else if (port && type === 'HEAL') {
       port.postMessage({ ok: this.onHeal() });
@@ -392,9 +392,9 @@ function setup(prepare: (reg: FakeRegistration, container: FakeContainer) => voi
   const store = createPwaStore();
   const clock = { t: 1_000_000 };
   const log = { reloads: 0, deleted: [] as string[] };
-  const names = [`${CACHE_PREFIX}a`, `${CACHE_PREFIX}b`, 'milik-lain'];
-  /** Cache yang dianggap ada di browser; bawaan: cache versi yang dilaporkan FakeWorker. */
-  const present = new Set([`${CACHE_PREFIX}cache-uji`]);
+  const names = [`${CACHE_PREFIX}a`, `${CACHE_PREFIX}b`, 'someone-else'];
+  /** Caches present in the browser; default: the cache of the version FakeWorker reports. */
+  const present = new Set([`${CACHE_PREFIX}test-cache`]);
   const pwa = createPwa({
     store,
     container,
@@ -412,15 +412,15 @@ function setup(prepare: (reg: FakeRegistration, container: FakeContainer) => voi
   return { reg, container, store, pwa, clock, log, present };
 }
 
-describe('siklus hidup PWA di halaman', () => {
-  it('tanpa dukungan service worker: status unsupported', async () => {
+describe('PWA life cycle in the page', () => {
+  it('without service worker support: status unsupported', async () => {
     const store = createPwaStore();
     const pwa = createPwa({ store, container: undefined, reload: () => undefined, now: () => 0 });
     await pwa.start('sw.js');
     expect(store.getState().offline).toBe('unsupported');
   });
 
-  it('pendaftaran gagal: status error', async () => {
+  it('failed registration: status error', async () => {
     const s = setup((_r, c) => {
       c.failRegister = true;
     });
@@ -428,7 +428,7 @@ describe('siklus hidup PWA di halaman', () => {
     expect(s.store.getState().offline).toBe('error');
   });
 
-  it('instalasi pertama: installing, lalu ready tanpa menandai pembaruan', async () => {
+  it('first install: installing, then ready without flagging an update', async () => {
     const worker = new FakeWorker();
     const s = setup((r) => {
       r.installing = worker;
@@ -440,7 +440,7 @@ describe('siklus hidup PWA di halaman', () => {
     expect(s.store.getState()).toMatchObject({ offline: 'ready', updateReady: false });
   });
 
-  it('instalasi pertama gagal: error', async () => {
+  it('failed first install: error', async () => {
     const worker = new FakeWorker();
     const s = setup((r) => {
       r.installing = worker;
@@ -450,16 +450,16 @@ describe('siklus hidup PWA di halaman', () => {
     expect(s.store.getState().offline).toBe('error');
   });
 
-  it('kunjungan berikutnya dengan versi aktif: ready dan versi cache terbaca', async () => {
+  it('later visit with an active version: ready, cache version read', async () => {
     const s = setup((r, c) => {
       r.active = new FakeWorker('activated');
       c.controller = r.active;
     });
     await s.pwa.start('sw.js');
-    expect(s.store.getState()).toMatchObject({ offline: 'ready', updateReady: false, version: 'cache-uji' });
+    expect(s.store.getState()).toMatchObject({ offline: 'ready', updateReady: false, version: 'test-cache' });
   });
 
-  it('cache versi aktif ada: tidak ada permintaan pengisian ulang', async () => {
+  it('active cache present: no refill requested', async () => {
     const worker = new FakeWorker('activated');
     const s = setup((r, c) => {
       r.active = worker;
@@ -470,7 +470,7 @@ describe('siklus hidup PWA di halaman', () => {
     expect(s.store.getState().offline).toBe('ready');
   });
 
-  it('cache versi aktif hilang: worker diminta mengisi ulang, lalu status kembali ready', async () => {
+  it('active cache lost: the worker refills it and the status returns to ready', async () => {
     const worker = new FakeWorker('activated');
     const s = setup((r, c) => {
       r.active = worker;
@@ -478,7 +478,7 @@ describe('siklus hidup PWA di halaman', () => {
     });
     s.present.clear();
     worker.onHeal = () => {
-      s.present.add(`${CACHE_PREFIX}cache-uji`);
+      s.present.add(`${CACHE_PREFIX}test-cache`);
       return true;
     };
     const seen: string[] = [];
@@ -489,7 +489,7 @@ describe('siklus hidup PWA di halaman', () => {
     expect(s.store.getState().offline).toBe('ready');
   });
 
-  it('pengisian ulang gagal: status error, bukan ready yang menyesatkan', async () => {
+  it('failed refill: status error rather than a misleading ready', async () => {
     const worker = new FakeWorker('activated');
     const s = setup((r, c) => {
       r.active = worker;
@@ -501,7 +501,7 @@ describe('siklus hidup PWA di halaman', () => {
     expect(s.store.getState().offline).toBe('error');
   });
 
-  it('worker melapor berhasil tetapi cache tetap tidak ada: status error', async () => {
+  it('worker reports success but the cache is still missing: status error', async () => {
     const worker = new FakeWorker('activated');
     const s = setup((r, c) => {
       r.active = worker;
@@ -512,7 +512,7 @@ describe('siklus hidup PWA di halaman', () => {
     expect(s.store.getState().offline).toBe('error');
   });
 
-  it('versi menunggu saat dimuat: updateReady langsung menyala', async () => {
+  it('version already waiting on load: updateReady at once', async () => {
     const s = setup((r) => {
       r.active = new FakeWorker('activated');
       r.waiting = new FakeWorker('installed');
@@ -521,7 +521,7 @@ describe('siklus hidup PWA di halaman', () => {
     expect(s.store.getState().updateReady).toBe(true);
   });
 
-  it('pembaruan yang ditemukan kemudian: updateReady, status offline tetap ready', async () => {
+  it('update found later: updateReady, offline status stays ready', async () => {
     const s = setup((r) => {
       r.active = new FakeWorker('activated');
     });
@@ -533,7 +533,7 @@ describe('siklus hidup PWA di halaman', () => {
     expect(s.store.getState()).toMatchObject({ offline: 'ready', updateReady: true });
   });
 
-  it('pembaruan yang gagal dipasang tidak mengubah status', async () => {
+  it('an update that fails to install leaves the status alone', async () => {
     const s = setup((r) => {
       r.active = new FakeWorker('activated');
     });
@@ -544,7 +544,7 @@ describe('siklus hidup PWA di halaman', () => {
     expect(s.store.getState()).toMatchObject({ offline: 'ready', updateReady: false });
   });
 
-  it('applyUpdate tanpa versi menunggu mengembalikan false dan tidak mengirim apa pun', async () => {
+  it('applyUpdate without a waiting version returns false and sends nothing', async () => {
     const s = setup((r) => {
       r.active = new FakeWorker('activated');
     });
@@ -552,14 +552,14 @@ describe('siklus hidup PWA di halaman', () => {
     expect(s.pwa.applyUpdate()).toBe(false);
   });
 
-  it('muat ulang hanya terjadi setelah applyUpdate, dan hanya sekali', async () => {
+  it('reloads only after applyUpdate, and only once', async () => {
     const waiting = new FakeWorker('installed');
     const s = setup((r) => {
       r.active = new FakeWorker('activated');
       r.waiting = waiting;
     });
     await s.pwa.start('sw.js');
-    // controllerchange tanpa permintaan pengguna (misalnya claim saat instalasi pertama) tidak memuat ulang
+    // controllerchange without a user request (such as claim on first install) does not reload
     s.container.switchController();
     expect(s.log.reloads).toBe(0);
     expect(s.pwa.applyUpdate()).toBe(true);
@@ -570,7 +570,7 @@ describe('siklus hidup PWA di halaman', () => {
     expect(s.log.reloads).toBe(1);
   });
 
-  it('checkForUpdate memanggil update, mencatat waktu, dan menolak pemeriksaan bersamaan', async () => {
+  it('checkForUpdate calls update, records the time and rejects concurrent checks', async () => {
     const s = setup((r) => {
       r.active = new FakeWorker('activated');
     });
@@ -584,7 +584,7 @@ describe('siklus hidup PWA di halaman', () => {
     expect(s.store.getState()).toMatchObject({ checking: false, checkedAt: s.clock.t });
   });
 
-  it('checkForUpdate yang gagal melapor false dan melepas status memeriksa', async () => {
+  it('a failed checkForUpdate returns false and clears the checking flag', async () => {
     const s = setup((r) => {
       r.active = new FakeWorker('activated');
       r.failUpdate = true;
@@ -594,7 +594,7 @@ describe('siklus hidup PWA di halaman', () => {
     expect(s.store.getState().checking).toBe(false);
   });
 
-  it('recheckIfStale melewati pemeriksaan yang masih baru dan menjalankan yang sudah lama', async () => {
+  it('recheckIfStale skips a fresh check and runs a stale one', async () => {
     const s = setup((r) => {
       r.active = new FakeWorker('activated');
     });
@@ -607,7 +607,7 @@ describe('siklus hidup PWA di halaman', () => {
     expect(s.reg.updates).toBe(1);
   });
 
-  it('removeOfflineData mencabut worker, hanya menghapus cache milik aplikasi, dan mengosongkan status', async () => {
+  it('removeOfflineData unregisters the worker, removes only app caches and clears the status', async () => {
     const s = setup((r, c) => {
       r.active = new FakeWorker('activated');
       r.waiting = new FakeWorker('installed');
@@ -623,12 +623,12 @@ describe('siklus hidup PWA di halaman', () => {
 });
 
 describe('queryVersion', () => {
-  it('mengembalikan null bila worker tidak menjawab tepat waktu', async () => {
+  it('returns null when the worker does not answer in time', async () => {
     const silent: WorkerLike = { state: 'activated', postMessage: () => undefined, addEventListener: () => undefined };
     expect(await queryVersion(silent, 20)).toBeNull();
   });
 
-  it('mengembalikan null bila jawaban bukan string', async () => {
+  it('returns null when the answer is not a string', async () => {
     const odd: WorkerLike = {
       state: 'activated',
       postMessage: (_m: unknown, transfer?: Transferable[]) => {

@@ -4,6 +4,7 @@ import type { DeviceDefinition } from './definition/types';
 import { hex4, isKnownRange } from './keycodes';
 import { encodeValue } from './session';
 import type { LightingValue, LightingValues } from './session';
+import { tr } from '../i18n';
 
 export interface Backup {
   schemaVersion: 1;
@@ -18,9 +19,9 @@ export interface Backup {
   };
   keymap: { layers: string[][] };
   lighting: LightingValues | null;
-  /** Isi buffer makro dalam heksadesimal, tanpa byte nol di ujung. Opsional pada backup lama. */
+  /** Macro buffer in hex without trailing zero bytes. Optional in old backups. */
   macros?: { count: number; bytes: string } | null;
-  /** Keycode putaran encoder: [layer][indeks][0 = berlawanan, 1 = searah]. Opsional pada backup lama. */
+  /** Encoder keycodes: [layer][index][0 = counterclockwise, 1 = clockwise]. Optional in old backups. */
   encoders?: string[][][] | null;
 }
 
@@ -98,48 +99,52 @@ export function parseBackup(text: string, def: DeviceDefinition, maxLayers: numb
   try {
     raw = JSON.parse(text);
   } catch {
-    return fail('Berkas bukan JSON yang valid.');
+    return fail(tr('The file is not valid JSON.', 'Berkas bukan JSON yang valid.'));
   }
-  if (!raw || typeof raw !== 'object') return fail('Isi backup tidak valid.');
+  if (!raw || typeof raw !== 'object') return fail(tr('The backup content is not valid.', 'Isi backup tidak valid.'));
   const b = raw as Record<string, unknown>;
-  if (b.schemaVersion !== 1) return fail('Versi skema backup tidak dikenal.');
+  if (b.schemaVersion !== 1) return fail(tr('Unknown backup schema version.', 'Versi skema backup tidak dikenal.'));
 
   const dev = b.device as Record<string, unknown> | undefined;
   if (!dev || !sameId(dev.vendorId, def.vendorId) || !sameId(dev.productId, def.productId)) {
-    return fail(`Backup ini bukan untuk ${def.name} (VID/PID berbeda).`);
+    return fail(tr(`This backup is not for ${def.name} (VID/PID differ).`, `Backup ini bukan untuk ${def.name} (VID/PID berbeda).`));
   }
   const matrix = dev.matrix as { rows?: unknown; cols?: unknown } | undefined;
   if (!matrix || matrix.rows !== def.matrix.rows || matrix.cols !== def.matrix.cols) {
-    return fail(`Ukuran matriks backup berbeda dari ${def.matrix.rows}x${def.matrix.cols}.`);
+    return fail(tr(`The backup matrix size differs from ${def.matrix.rows}x${def.matrix.cols}.`, `Ukuran matriks backup berbeda dari ${def.matrix.rows}x${def.matrix.cols}.`));
   }
 
   const layers = (b.keymap as { layers?: unknown } | undefined)?.layers;
-  if (!Array.isArray(layers) || layers.length < 1) return fail('Backup tidak berisi layer.');
-  if (layers.length > maxLayers) return fail(`Backup berisi ${layers.length} layer, perangkat hanya punya ${maxLayers}.`);
+  if (!Array.isArray(layers) || layers.length < 1) return fail(tr('The backup holds no layers.', 'Backup tidak berisi layer.'));
+  if (layers.length > maxLayers) {
+    return fail(tr(`The backup holds ${layers.length} layers, the device has only ${maxLayers}.`, `Backup berisi ${layers.length} layer, perangkat hanya punya ${maxLayers}.`));
+  }
   const slots = def.matrix.rows * def.matrix.cols;
   const used = new Set(def.keys.map((k) => k.row * def.matrix.cols + k.col));
   for (let l = 0; l < layers.length; l += 1) {
     const layer = layers[l];
-    if (!Array.isArray(layer) || layer.length !== slots) return fail(`Layer ${l} harus berisi ${slots} keycode.`);
+    if (!Array.isArray(layer) || layer.length !== slots) return fail(tr(`Layer ${l} must hold ${slots} keycodes.`, `Layer ${l} harus berisi ${slots} keycode.`));
     for (let i = 0; i < slots; i += 1) {
       const v = layer[i];
-      if (typeof v !== 'string' || !HEX.test(v)) return fail(`Layer ${l}, posisi ${i}: format keycode tidak valid.`);
-      if (used.has(i) && !isKnownRange(Number.parseInt(v, 16))) return fail(`Layer ${l}, posisi ${i}: keycode ${v} di luar rentang yang dikenal.`);
+      if (typeof v !== 'string' || !HEX.test(v)) return fail(tr(`Layer ${l}, position ${i}: invalid keycode format.`, `Layer ${l}, posisi ${i}: format keycode tidak valid.`));
+      if (used.has(i) && !isKnownRange(Number.parseInt(v, 16))) {
+        return fail(tr(`Layer ${l}, position ${i}: keycode ${v} is outside the known ranges.`, `Layer ${l}, posisi ${i}: keycode ${v} di luar rentang yang dikenal.`));
+      }
     }
   }
 
   let lighting: LightingValues | null = null;
   if (b.lighting !== null && b.lighting !== undefined) {
-    if (typeof b.lighting !== 'object' || Array.isArray(b.lighting)) return fail('Bagian lighting tidak valid.');
+    if (typeof b.lighting !== 'object' || Array.isArray(b.lighting)) return fail(tr('The lighting section is not valid.', 'Bagian lighting tidak valid.'));
     const controls = controlsOf(def.menus);
     lighting = {};
     for (const [id, value] of Object.entries(b.lighting as Record<string, unknown>)) {
       const c = controls.find((x) => x.ref.id === id);
-      if (!c) return fail(`Nilai lighting tidak dikenal: ${id}.`);
+      if (!c) return fail(tr(`Unknown lighting value: ${id}.`, `Nilai lighting tidak dikenal: ${id}.`));
       try {
         encodeValue(c, value as LightingValue);
       } catch {
-        return fail(`Nilai lighting "${id}" tidak valid.`);
+        return fail(tr(`Lighting value "${id}" is not valid.`, `Nilai lighting "${id}" tidak valid.`));
       }
       lighting[id] = value as LightingValue;
     }
@@ -148,8 +153,8 @@ export function parseBackup(text: string, def: DeviceDefinition, maxLayers: numb
   let macros: Backup['macros'] = null;
   if (b.macros !== null && b.macros !== undefined) {
     const m = b.macros as { count?: unknown; bytes?: unknown };
-    if (typeof m !== 'object' || !Number.isInteger(m.count) || (m.count as number) < 1) return fail('Bagian makro tidak valid.');
-    if (typeof m.bytes !== 'string' || !/^([0-9a-f]{2})*$/i.test(m.bytes)) return fail('Isi makro bukan heksadesimal yang valid.');
+    if (typeof m !== 'object' || !Number.isInteger(m.count) || (m.count as number) < 1) return fail(tr('The macro section is not valid.', 'Bagian makro tidak valid.'));
+    if (typeof m.bytes !== 'string' || !/^([0-9a-f]{2})*$/i.test(m.bytes)) return fail(tr('The macro content is not valid hex.', 'Isi makro bukan heksadesimal yang valid.'));
     macros = { count: m.count as number, bytes: m.bytes.toLowerCase() };
   }
 
@@ -157,13 +162,13 @@ export function parseBackup(text: string, def: DeviceDefinition, maxLayers: numb
   if (b.encoders !== null && b.encoders !== undefined) {
     const n = encoderCount(def);
     const e = b.encoders;
-    if (!Array.isArray(e) || e.length < 1 || e.length > maxLayers) return fail('Bagian encoder tidak valid.');
+    if (!Array.isArray(e) || e.length < 1 || e.length > maxLayers) return fail(tr('The encoder section is not valid.', 'Bagian encoder tidak valid.'));
     for (let l = 0; l < e.length; l += 1) {
       const layer = e[l];
-      if (!Array.isArray(layer) || layer.length !== n) return fail(`Encoder layer ${l} harus berisi ${n} encoder.`);
+      if (!Array.isArray(layer) || layer.length !== n) return fail(tr(`Encoder layer ${l} must hold ${n} encoders.`, `Encoder layer ${l} harus berisi ${n} encoder.`));
       for (const pair of layer) {
         if (!Array.isArray(pair) || pair.length !== 2 || !pair.every((v) => typeof v === 'string' && HEX.test(v) && isKnownRange(Number.parseInt(v, 16)))) {
-          return fail(`Keycode encoder pada layer ${l} tidak valid.`);
+          return fail(tr(`Invalid encoder keycode on layer ${l}.`, `Keycode encoder pada layer ${l} tidak valid.`));
         }
       }
     }
@@ -199,7 +204,7 @@ export function backupEncoders(backup: Backup): number[][][] | null {
   return backup.encoders ? backup.encoders.map((layer) => layer.map((pair) => pair.map((v) => Number.parseInt(v, 16)))) : null;
 }
 
-/** Perbedaan keymap pada posisi tombol yang didefinisikan; slot matriks kosong tidak disentuh. */
+/** Keymap differences at defined key positions; empty matrix slots are left alone. */
 export function diffKeymap(def: DeviceDefinition, current: readonly Uint16Array[], target: readonly Uint16Array[]): KeyChange[] {
   const changes: KeyChange[] = [];
   const cols = def.matrix.cols;
@@ -237,7 +242,7 @@ export function diffLighting(current: LightingValues | null, target: LightingVal
     .map(([id, to]) => ({ id, to }));
 }
 
-/** Urutan kunci lighting tidak berpengaruh pada kesamaan isi. */
+/** The order of lighting keys does not matter for equality. */
 const sortedLighting = (l: LightingValues | null): [string, LightingValue][] | null => (l ? Object.entries(l).sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0)) : null);
 
 export function sameContent(a: Backup, b: Backup): boolean {

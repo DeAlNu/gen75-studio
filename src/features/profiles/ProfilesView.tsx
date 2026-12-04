@@ -8,13 +8,14 @@ import { appStore, useApp } from '../../state/app';
 import { ALL_PARTS } from '../../state/store';
 import type { RestoreParts } from '../../state/store';
 import { runRestore } from '../backup/runRestore';
+import { tr } from '../../i18n';
 
 const MAX_FILE = 1024 * 1024;
 
-const PART_LABELS: [keyof RestoreParts, string][] = [
+const partLabels = (): [keyof RestoreParts, string][] => [
   ['keymap', 'Keymap'],
   ['encoders', 'Knob'],
-  ['macros', 'Makro'],
+  ['macros', tr('Macros', 'Makro')],
   ['lighting', 'Lighting'],
 ];
 
@@ -23,7 +24,7 @@ interface Message {
   bad: boolean;
 }
 
-const when = (iso: string): string => new Date(iso).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
+const when = (iso: string): string => new Date(iso).toLocaleString(tr('en-GB', 'id-ID'), { dateStyle: 'medium', timeStyle: 'short' });
 
 export function ProfilesView() {
   const profiles = useApp((s) => s.profiles);
@@ -55,7 +56,7 @@ export function ProfilesView() {
     if (res.ok) {
       setName('');
       setNote('');
-      setMessage({ text: `Profil "${res.profile.name}" disimpan.`, bad: false });
+      setMessage({ text: tr(`Profile "${res.profile.name}" saved.`, `Profil "${res.profile.name}" disimpan.`), bad: false });
     } else {
       setMessage({ text: res.message, bad: true });
     }
@@ -63,35 +64,51 @@ export function ProfilesView() {
 
   const apply = async (p: Profile): Promise<void> => {
     setMessage(null);
-    const out = await runRestore(JSON.stringify(p.backup), { parts, title: `Terapkan profil "${p.name}"?`, confirmLabel: 'Terapkan' });
+    const out = await runRestore(JSON.stringify(p.backup), {
+      parts,
+      title: tr(`Apply profile "${p.name}"?`, `Terapkan profil "${p.name}"?`),
+      confirmLabel: tr('Apply', 'Terapkan'),
+    });
     if (out.applied) appStore.getState().setLastProfile(p.id);
-    setMessage({ text: out.applied ? `Profil "${p.name}": ${out.text}` : out.text, bad: out.bad });
+    setMessage({ text: out.applied ? `${tr('Profile', 'Profil')} "${p.name}": ${out.text}` : out.text, bad: out.bad });
   };
 
   const overwrite = async (p: Profile): Promise<void> => {
     const ok = await askConfirm({
-      title: `Perbarui profil "${p.name}"?`,
-      message: 'Isi profil diganti dengan keadaan keyboard sekarang (keymap, knob, makro, lighting). Isi lama tidak bisa dikembalikan.',
-      confirmLabel: 'Perbarui',
+      title: tr(`Update profile "${p.name}"?`, `Perbarui profil "${p.name}"?`),
+      message: tr(
+        'The profile content is replaced with the current keyboard state (keymap, knob, macros, lighting). The old content cannot be recovered.',
+        'Isi profil diganti dengan keadaan keyboard sekarang (keymap, knob, makro, lighting). Isi lama tidak bisa dikembalikan.',
+      ),
+      confirmLabel: tr('Update', 'Perbarui'),
       danger: true,
     });
     if (!ok) return;
     const res = await appStore.getState().overwriteProfile(p.id);
-    setMessage(res.ok ? { text: `Profil "${p.name}" diperbarui dari keyboard.`, bad: false } : { text: res.message, bad: true });
+    const done = tr(`Profile "${p.name}" updated from the keyboard.`, `Profil "${p.name}" diperbarui dari keyboard.`);
+    setMessage(res.ok ? { text: done, bad: false } : { text: res.message, bad: true });
   };
 
   const remove = async (p: Profile): Promise<void> => {
-    const ok = await askConfirm({ title: `Hapus profil "${p.name}"?`, message: 'Profil dihapus dari browser ini dan tidak bisa dikembalikan. Keyboard tidak berubah.', confirmLabel: 'Hapus', danger: true });
+    const ok = await askConfirm({
+      title: tr(`Delete profile "${p.name}"?`, `Hapus profil "${p.name}"?`),
+      message: tr(
+        'The profile is removed from this app and cannot be recovered. The keyboard is not changed.',
+        'Profil dihapus dari aplikasi ini dan tidak bisa dikembalikan. Keyboard tidak berubah.',
+      ),
+      confirmLabel: tr('Delete', 'Hapus'),
+      danger: true,
+    });
     if (!ok) return;
     await appStore.getState().deleteProfile(p.id);
-    setMessage({ text: `Profil "${p.name}" dihapus.`, bad: false });
+    setMessage({ text: tr(`Profile "${p.name}" deleted.`, `Profil "${p.name}" dihapus.`), bad: false });
   };
 
   const exportOne = (p: Profile): void => {
     const file = appStore.getState().exportProfile(p.id);
     if (!file) return;
-    downloadJson(`gen75-profil-${slug(p.name)}.json`, file);
-    setMessage({ text: `Profil "${p.name}" diunduh.`, bad: false });
+    downloadJson(`gen75-profile-${slug(p.name)}.json`, file);
+    setMessage({ text: tr(`Profile "${p.name}" downloaded.`, `Profil "${p.name}" diunduh.`), bad: false });
   };
 
   const saveEdit = async (): Promise<void> => {
@@ -99,7 +116,7 @@ export function ProfilesView() {
     const res = await appStore.getState().editProfile(editing.id, editing.name, editing.note);
     if (res.ok) {
       setEditing(null);
-      setMessage({ text: 'Profil diperbarui.', bad: false });
+      setMessage({ text: tr('Profile updated.', 'Profil diperbarui.'), bad: false });
     } else {
       setMessage({ text: res.message, bad: true });
     }
@@ -116,12 +133,12 @@ export function ProfilesView() {
     let bad = false;
     for (const file of Array.from(files)) {
       if (file.size > MAX_FILE) {
-        results.push(`${file.name}: berkas terlalu besar.`);
+        results.push(`${file.name}: ${tr('the file is too large.', 'berkas terlalu besar.')}`);
         bad = true;
         continue;
       }
       const res = await appStore.getState().importProfile(await file.text(), file.name.replace(/\.json$/i, ''));
-      results.push(res.ok ? `${file.name}: masuk sebagai "${res.profile.name}".` : `${file.name}: ${res.message}`);
+      results.push(res.ok ? `${file.name}: ${tr('imported as', 'masuk sebagai')} "${res.profile.name}".` : `${file.name}: ${res.message}`);
       if (!res.ok) bad = true;
     }
     setMessage({ text: results.join(' '), bad });
@@ -130,19 +147,21 @@ export function ProfilesView() {
 
   return (
     <section>
-      <h2>Profil</h2>
+      <h2>{tr('Profiles', 'Profil')}</h2>
       <p className="hint">
-        Profil adalah backup bernama yang disimpan di browser ini: keymap semua layer, putaran knob, makro, dan lighting. Menerapkan profil menulis ke
-        keyboard setelah ringkasan perubahan, dan keadaan sebelumnya disimpan dulu sebagai snapshot.
+        {tr(
+          'A profile is a named backup stored in this app: the keymap of all layers, knob rotation, macros and lighting. Applying a profile writes to the keyboard after a summary of changes, and the previous state is saved as a snapshot first.',
+          'Profil adalah backup bernama yang disimpan di aplikasi ini: keymap semua layer, putaran knob, makro, dan lighting. Menerapkan profil menulis ke keyboard setelah ringkasan perubahan, dan keadaan sebelumnya disimpan dulu sebagai snapshot.',
+        )}
       </p>
 
       <div className="card">
-        <h3>Simpan keadaan sekarang</h3>
+        <h3>{tr('Save the current state', 'Simpan keadaan sekarang')}</h3>
         <div className="row">
           <input
             className="input"
-            aria-label="Nama profil"
-            placeholder="Nama, mis. Harian"
+            aria-label={tr('Profile name', 'Nama profil')}
+            placeholder={tr('Name, e.g. Daily', 'Nama, mis. Harian')}
             maxLength={NAME_MAX}
             value={name}
             disabled={!ready || full}
@@ -153,8 +172,8 @@ export function ProfilesView() {
           />
           <input
             className="input grow"
-            aria-label="Catatan profil"
-            placeholder="Catatan (boleh kosong)"
+            aria-label={tr('Profile note', 'Catatan profil')}
+            placeholder={tr('Note (optional)', 'Catatan (boleh kosong)')}
             maxLength={NOTE_MAX}
             value={note}
             disabled={!ready || full}
@@ -164,19 +183,31 @@ export function ProfilesView() {
             }}
           />
           <button type="button" className="btn primary" disabled={!ready || full || name.trim() === ''} onClick={() => void save()}>
-            Simpan profil
+            {tr('Save profile', 'Simpan profil')}
           </button>
         </div>
         <div className="row">
           <button type="button" className="btn" onClick={() => fileRef.current?.click()} disabled={full}>
-            Impor profil...
+            {tr('Import profile...', 'Impor profil...')}
           </button>
           <input ref={fileRef} type="file" accept="application/json,.json" multiple hidden onChange={(e) => void onFiles(e.target.files)} />
           <span className="fine">
-            {ready ? 'Impor menerima berkas profil dan berkas backup biasa. Impor hanya menyimpan, tidak menulis ke keyboard.' : 'Sambungkan keyboard untuk menyimpan keadaan sekarang. Impor dan perbandingan tetap bisa dipakai.'}
+            {ready
+              ? tr(
+                  'Import accepts profile files and plain backup files. It only saves them and writes nothing to the keyboard.',
+                  'Impor menerima berkas profil dan berkas backup biasa. Impor hanya menyimpan, tidak menulis ke keyboard.',
+                )
+              : tr(
+                  'Connect the keyboard to save its current state. Import and compare work without it.',
+                  'Sambungkan keyboard untuk menyimpan keadaan sekarang. Impor dan perbandingan tetap bisa dipakai.',
+                )}
           </span>
         </div>
-        {full && <div className="notice">Batas {PROFILE_LIMIT} profil tercapai. Hapus salah satu untuk menambah.</div>}
+        {full && (
+          <div className="notice">
+            {tr(`The limit of ${PROFILE_LIMIT} profiles is reached. Delete one to add another.`, `Batas ${PROFILE_LIMIT} profil tercapai. Hapus salah satu untuk menambah.`)}
+          </div>
+        )}
         {message && (
           <div className={`notice${message.bad ? ' bad' : ''}`} role="status">
             {message.text}
@@ -186,11 +217,11 @@ export function ProfilesView() {
 
       <div className="card">
         <h3>
-          Profil tersimpan <span className="tag">{profiles.length}</span>
+          {tr('Saved profiles', 'Profil tersimpan')} <span className="tag">{profiles.length}</span>
         </h3>
-        <div className="row" role="group" aria-label="Bagian yang diterapkan">
-          <span className="fine">Bagian yang diterapkan:</span>
-          {PART_LABELS.map(([key, label]) => (
+        <div className="row" role="group" aria-label={tr('Parts to apply', 'Bagian yang diterapkan')}>
+          <span className="fine">{tr('Parts to apply:', 'Bagian yang diterapkan:')}</span>
+          {partLabels().map(([key, label]) => (
             <label key={key} className="chk">
               <input type="checkbox" checked={parts[key]} onChange={(e) => setParts({ ...parts, [key]: e.target.checked })} />
               {label}
@@ -199,7 +230,7 @@ export function ProfilesView() {
         </div>
 
         {profiles.length === 0 ? (
-          <p className="fine">Belum ada profil. Simpan keadaan keyboard sekarang atau impor berkas.</p>
+          <p className="fine">{tr('No profiles yet. Save the current keyboard state or import a file.', 'Belum ada profil. Simpan keadaan keyboard sekarang atau impor berkas.')}</p>
         ) : (
           <ul className="plist">
             {profiles.map((p) => {
@@ -212,56 +243,56 @@ export function ProfilesView() {
                     <div className="row">
                       <input
                         className="input"
-                        aria-label="Nama baru"
+                        aria-label={tr('New name', 'Nama baru')}
                         maxLength={NAME_MAX}
                         value={editing.name}
                         onChange={(e) => setEditing({ ...editing, name: e.target.value })}
                       />
                       <input
                         className="input grow"
-                        aria-label="Catatan baru"
+                        aria-label={tr('New note', 'Catatan baru')}
                         maxLength={NOTE_MAX}
                         value={editing.note}
                         onChange={(e) => setEditing({ ...editing, note: e.target.value })}
                       />
                       <button type="button" className="btn primary" onClick={() => void saveEdit()}>
-                        Simpan
+                        {tr('Save', 'Simpan')}
                       </button>
                       <button type="button" className="btn" onClick={() => setEditing(null)}>
-                        Batal
+                        {tr('Cancel', 'Batal')}
                       </button>
                     </div>
                   ) : (
                     <>
                       <div className="phead">
                         <strong>{p.name}</strong>
-                        {isActive && <span className="tag ok">sama dengan keyboard</span>}
-                        {edited && <span className="tag">diterapkan, lalu diubah</span>}
+                        {isActive && <span className="tag ok">{tr('matches the keyboard', 'sama dengan keyboard')}</span>}
+                        {edited && <span className="tag">{tr('applied, then changed', 'diterapkan, lalu diubah')}</span>}
                         <span className="fine">{profileParts(p.backup)}</span>
                       </div>
                       {p.note && <div className="pnote">{p.note}</div>}
                       <div className="fine">
-                        Dibuat {when(p.createdAt)}
-                        {p.updatedAt !== p.createdAt ? `, diperbarui ${when(p.updatedAt)}` : ''}
+                        {tr('Created', 'Dibuat')} {when(p.createdAt)}
+                        {p.updatedAt !== p.createdAt ? `, ${tr('updated', 'diperbarui')} ${when(p.updatedAt)}` : ''}
                       </div>
                       <div className="row pbtns">
                         <button type="button" className="btn primary" disabled={!ready || !writable || busy || noPart || isActive} onClick={() => void apply(p)}>
-                          Terapkan
+                          {tr('Apply', 'Terapkan')}
                         </button>
                         <button type="button" className="btn" onClick={() => compare(p)}>
-                          Bandingkan
+                          {tr('Compare', 'Bandingkan')}
                         </button>
                         <button type="button" className="btn" disabled={!ready || busy} onClick={() => void overwrite(p)}>
-                          Perbarui dari keyboard
+                          {tr('Update from keyboard', 'Perbarui dari keyboard')}
                         </button>
                         <button type="button" className="btn" onClick={() => exportOne(p)}>
-                          Ekspor
+                          {tr('Export', 'Ekspor')}
                         </button>
                         <button type="button" className="btn" onClick={() => setEditing({ id: p.id, name: p.name, note: p.note })}>
-                          Ubah nama
+                          {tr('Rename', 'Ubah nama')}
                         </button>
                         <button type="button" className="btn danger-outline" onClick={() => void remove(p)}>
-                          Hapus
+                          {tr('Delete', 'Hapus')}
                         </button>
                       </div>
                     </>
@@ -271,7 +302,9 @@ export function ProfilesView() {
             })}
           </ul>
         )}
-        <p className="fine">Data profil hanya ada di browser ini. Ekspor berkasnya bila ingin memindahkan atau membagikan.</p>
+        <p className="fine">
+          {tr('Profile data stays in this app. Export the file to move or share it.', 'Data profil hanya ada di aplikasi ini. Ekspor berkasnya bila ingin memindahkan atau membagikan.')}
+        </p>
       </div>
     </section>
   );

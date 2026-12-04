@@ -39,7 +39,7 @@ export const Channel = {
   LedMatrix: 5,
 } as const;
 
-/** Perintah baca yang boleh dikirim. */
+/** Read commands that may be sent. */
 export const READ_COMMANDS: ReadonlySet<number> = new Set([
   Cmd.ProtocolVersion,
   Cmd.GetKeyboardValue,
@@ -54,9 +54,8 @@ export const READ_COMMANDS: ReadonlySet<number> = new Set([
 ]);
 
 /**
- * Perintah tulis yang diizinkan: satu keycode, nilai lighting, simpan lighting,
- * isi buffer makro, dan keycode encoder. Reset, bootloader, dan tulis buffer
- * keymap massal sengaja tidak ada.
+ * Allowed write commands: one keycode, lighting values, save lighting, macro buffer content
+ * and encoder keycodes. Resets, the bootloader and bulk keymap writes are left out on purpose.
  */
 export const WRITE_COMMANDS: ReadonlySet<number> = new Set([
   Cmd.SetKeycode,

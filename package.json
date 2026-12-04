@@ -2,7 +2,7 @@
   "name": "gen75-studio",
   "private": true,
   "version": "0.1.0",
-  "description": "Aplikasi konfigurasi web untuk keyboard ElecFox Gen 75",
+  "description": "Configuration app for the ElecFox Gen 75 keyboard, on the web and as a Windows desktop app",
   "type": "module",
   "scripts": {
     "dev": "vite",

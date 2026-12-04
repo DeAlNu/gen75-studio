@@ -1,3 +1,4 @@
+import { tr } from '../../i18n';
 export const DB_NAME = 'gen75-studio';
 export const DB_VERSION = 2;
 export const STORE_NAMES = ['snapshots', 'profiles'] as const;
@@ -5,7 +6,7 @@ export type StoreName = (typeof STORE_NAMES)[number];
 
 let pending: Promise<IDBDatabase> | null = null;
 
-/** Membuka database bersama. Versi 2 menambah gudang `profiles` tanpa menyentuh isi `snapshots`. */
+/** Opens the shared database. Version 2 adds the `profiles` store without touching `snapshots`. */
 export function openDb(): Promise<IDBDatabase> {
   pending ??= new Promise<IDBDatabase>((resolve, reject) => {
     const open = indexedDB.open(DB_NAME, DB_VERSION);
@@ -29,7 +30,14 @@ export function openDb(): Promise<IDBDatabase> {
     };
     open.onblocked = () => {
       pending = null;
-      reject(new Error('Database browser sedang dipakai tab lain. Tutup tab Gen75 Studio yang lain lalu muat ulang.'));
+      reject(
+        new Error(
+          tr(
+            'The database is in use by another tab. Close the other Gen75 Studio tabs, then reload.',
+            'Database browser sedang dipakai tab lain. Tutup tab Gen75 Studio yang lain lalu muat ulang.',
+          ),
+        ),
+      );
     };
   });
   return pending;

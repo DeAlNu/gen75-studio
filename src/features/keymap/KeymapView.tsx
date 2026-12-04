@@ -11,6 +11,8 @@ import { appStore, definition, useApp } from '../../state/app';
 import type { AssignResult } from '../../state/store';
 import { keycodeContext } from '../../state/store';
 import { KeycodePalette } from './KeycodePalette';
+import { tr } from '../../i18n';
+import { KeymapPresets } from './KeymapPresets';
 
 const keys = visibleKeys(definition, defaultChoices(definition));
 const cols = definition.matrix.cols;
@@ -29,8 +31,9 @@ export function KeymapView() {
   const pending = useUi((s) => s.pending);
   const encoderTarget = useUi((s) => s.encoderTarget);
   const mac = useSettings((s) => s.macLabels);
-  const coords = useSettings((s) => s.showCoords);
-  const dev = useSettings((s) => s.devMode);
+  const advanced = useSettings((s) => s.mode) === 'advanced';
+  const coords = useSettings((s) => s.showCoords) && advanced;
+  const dev = useSettings((s) => s.devMode) && advanced;
   const [hint, setHint] = useState<string | null>(null);
 
   const ctx = useMemo(() => keycodeContext(definition, customBase), [customBase]);
@@ -68,7 +71,12 @@ export function KeymapView() {
         : appStore.getState().assignKeycode(code, { confirmed });
     let res = await run(false);
     if (!res.ok && res.reason === 'danger') {
-      const ok = await askConfirm({ title: 'Keycode berisiko', message: res.message, confirmLabel: 'Tetap pasang', danger: true });
+      const ok = await askConfirm({
+        title: tr('Risky keycode', 'Keycode berisiko'),
+        message: res.message,
+        confirmLabel: tr('Assign anyway', 'Tetap pasang'),
+        danger: true,
+      });
       if (!ok) return;
       res = await run(true);
     }
@@ -98,17 +106,24 @@ export function KeymapView() {
     <section>
       <h2>Keymap</h2>
       <p className="hint">
-        Klik tombol di kanvas, lalu pilih keycode. Shift atau Ctrl + klik memilih beberapa tombol. Perubahan langsung ditulis ke keyboard dan bisa
-        diurungkan dengan Ctrl+Z.
+        {advanced
+          ? tr(
+              'Click a key on the canvas, then pick a keycode. Shift or Ctrl + click selects several keys. Changes are written to the keyboard right away and can be undone with Ctrl+Z.',
+              'Klik tombol di kanvas, lalu pilih keycode. Shift atau Ctrl + klik memilih beberapa tombol. Perubahan langsung ditulis ke keyboard dan bisa diurungkan dengan Ctrl+Z.',
+            )
+          : tr(
+              'Click a key on the picture, then pick what it should do, or use a ready setup further down. The keyboard changes right away, and Ctrl+Z takes it back.',
+              'Klik tombol pada gambar, lalu pilih fungsinya, atau pakai susunan siap pakai di bawah. Keyboard langsung berubah, dan Ctrl+Z mengembalikannya.',
+            )}
       </p>
 
       {pending && (
         <div className="banner" role="status">
           <span>
-            Klik tombol di kanvas untuk memasang <b>{pending.label}</b> pada layer {layer}.
+            {tr('Click a key on the canvas to put', 'Klik tombol di kanvas untuk memasang')} <b>{pending.label}</b> {tr('on layer', 'pada layer')} {layer}.
           </span>
           <button type="button" className="btn" onClick={() => useUi.getState().setPending(null)}>
-            Batal
+            {tr('Cancel', 'Batal')}
           </button>
         </div>
       )}
@@ -122,14 +137,21 @@ export function KeymapView() {
             </button>
           ))}
         </div>
-        {busy && <span className="fine">Menulis ke keyboard...</span>}
+        {!advanced && (
+          <span className="fine">
+            {layer === 0
+              ? tr('Layer 0 is what the keys do normally.', 'Layer 0 adalah fungsi tombol sehari-hari.')
+              : tr(`Layer ${layer} applies while its layer key is active.`, `Layer ${layer} berlaku selama tombol layernya aktif.`)}
+          </span>
+        )}
+        {busy && <span className="fine">{tr('Writing to the keyboard...', 'Menulis ke keyboard...')}</span>}
       </div>
 
       <KeyboardCanvas
         keys={keys}
         width={definition.width}
         height={definition.height}
-        label="Kanvas keymap"
+        label={tr('Keymap canvas', 'Kanvas keymap')}
         legend={(k) => labelOf(codeAt(k))}
         title={(k) => describeKeycode(codeAt(k), ctx).title}
         keyClass={(k) => {
@@ -142,23 +164,33 @@ export function KeymapView() {
       />
 
       <div className="detail" aria-live="polite">
-        {selected.length === 0 && !encoderTarget && <span>Belum ada tombol terpilih.</span>}
+        {selected.length === 0 && !encoderTarget && <span>{tr('No key selected.', 'Belum ada tombol terpilih.')}</span>}
         {encoderTarget && (
           <span>
-            Tujuan: putaran knob {encoderTarget.index} ({encoderTarget.clockwise ? 'searah jarum jam' : 'berlawanan jarum jam'}) pada layer {layer}.
+            {tr('Target: knob', 'Tujuan: putaran knob')} {encoderTarget.index} (
+            {encoderTarget.clockwise ? tr('clockwise', 'searah jarum jam') : tr('counterclockwise', 'berlawanan jarum jam')}) {tr('on layer', 'pada layer')} {layer}.
           </span>
         )}
-        {selected.length > 1 && <span>{selected.length} tombol terpilih. Keycode yang dipilih akan dipasang ke semuanya.</span>}
+        {selected.length > 1 && (
+          <span>
+            {tr(
+              `Keys selected: ${selected.length}. The picked keycode goes to all of them.`,
+              `${selected.length} tombol terpilih. Keycode yang dipilih akan dipasang ke semuanya.`,
+            )}
+          </span>
+        )}
         {one && oneDesc && (
           <>
+            {advanced && (
+              <span>
+                {tr('Matrix', 'Matriks')}{' '}
+                <b>
+                  {one.row},{one.col}
+                </b>
+              </span>
+            )}
             <span>
-              Matriks{' '}
-              <b>
-                {one.row},{one.col}
-              </b>
-            </span>
-            <span>
-              Keycode <b>{oneDesc.label}</b>
+              {advanced ? 'Keycode' : tr('Now', 'Sekarang')} <b>{labelOf(codeAt(one))}</b>
             </span>
             {dev && (
               <span>
@@ -166,7 +198,7 @@ export function KeymapView() {
               </span>
             )}
             <span>{oneDesc.title}</span>
-            {one.encoder !== null && <span>Ini tombol tekan knob. Putarannya diatur di kartu Putaran knob di bawah.</span>}
+            {one.encoder !== null && <span>{tr('This is the knob press. Its rotation is set in the Knob rotation card below.', 'Ini tombol tekan knob. Putarannya diatur di kartu Putaran knob di bawah.')}</span>}
           </>
         )}
       </div>
@@ -178,15 +210,20 @@ export function KeymapView() {
       )}
       {!writable && (
         <div className="notice" role="status">
-          Mode baca saja: perubahan dinonaktifkan untuk perangkat ini.
+          {tr('Read only mode: changes are disabled for this device.', 'Mode baca saja: perubahan dinonaktifkan untuk perangkat ini.')}
         </div>
       )}
 
       {encoderIndexes.length > 0 && (
         <div className="card">
-          <h3>Putaran knob</h3>
+          <h3>{tr('Knob rotation', 'Putaran knob')}</h3>
           {encoders === null ? (
-            <p className="fine">Firmware ini tidak mengizinkan membaca atau mengubah putaran knob. Hanya tekanannya yang bisa diubah.</p>
+            <p className="fine">
+              {tr(
+                'This firmware does not allow reading or changing the knob rotation. Only the press can be changed.',
+                'Firmware ini tidak mengizinkan membaca atau mengubah putaran knob. Hanya tekanannya yang bisa diubah.',
+              )}
+            </p>
           ) : (
             encoderIndexes.map((i) => (
               <div className="row" key={i}>
@@ -209,18 +246,20 @@ export function KeymapView() {
                         if (!active) appStore.getState().select([]);
                       }}
                     >
-                      {cw ? 'Searah jarum jam' : 'Berlawanan'}: <b>{labelOf(code)}</b>
+                      {cw ? tr('Turn right', 'Putar kanan') : tr('Turn left', 'Putar kiri')}: <b>{labelOf(code)}</b>
                     </button>
                   );
                 })}
               </div>
             ))
           )}
-          {encoderTarget && <p className="fine">Pilih keycode di palet untuk memasangnya pada putaran yang dipilih.</p>}
+          {encoderTarget && <p className="fine">{tr('Pick a keycode in the palette to put it on the selected rotation.', 'Pilih keycode di palet untuk memasangnya pada putaran yang dipilih.')}</p>}
         </div>
       )}
 
-      <KeycodePalette ctx={ctx} layerCount={layerCount} macroCount={macroCount} disabled={!canPick} mac={mac} onPick={(c) => void assign(c)} />
+      {!advanced && !canPick && writable && !busy && <p className="fine">{tr('Pick a key on the picture to enable the choices below.', 'Pilih tombol pada gambar dulu supaya pilihan di bawah aktif.')}</p>}
+      <KeycodePalette ctx={ctx} layerCount={layerCount} macroCount={macroCount} disabled={!canPick} mac={mac} easy={!advanced} onPick={(c) => void assign(c)} />
+      <KeymapPresets ctx={ctx} mac={mac} onError={setHint} />
     </section>
   );
 }

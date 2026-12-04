@@ -170,7 +170,7 @@ pre{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padd
         <div class="card">
           <h3>Status perangkat</h3>
           <div class="stat"><div>Mode aktif <b>-</b></div><div>Baterai <b>-</b></div></div>
-          <div class="note bad">Belum tersedia: protokol VIA standar tidak punya perintah baca mode/baterai. Aktif hanya jika firmware menyediakannya (lihat RANCANGAN.md §9.7).</div>
+          <div class="note bad">Belum tersedia: protokol VIA standar tidak punya perintah baca mode/baterai. Aktif hanya jika firmware menyediakannya (lihat DESIGN.id.md §9.7).</div>
         </div>
       </section>
 
@@ -624,7 +624,7 @@ function renderKeymap(){
     const ci=CUSTOM.indexOf(lab);
     d.append(el('span',{},'Matriks ',el('b',{text:`${k.r},${k.c}`})),el('span',{},'Posisi ',el('b',{text:`x ${k.x} · y ${k.y} · ${k.w}u`})),el('span',{},'Keycode ',el('b',{text:lab})));
     if(ci>=0)d.append(el('span',{text:`${DEF.customKeycodes[ci].title}${state.dev?` · CUSTOM(${ci}) ≈ 0x${(0x7E00+ci).toString(16).toUpperCase()} (protokol 12, perlu verifikasi)`:''}`}));
-    if(state.sel===KNOB)d.append(el('span',{text:'Tombol knob: hanya tekan; putaran bergantung dukungan encoder firmware (lihat RANCANGAN.md §2 #3).'}));
+    if(state.sel===KNOB)d.append(el('span',{text:'Tombol knob: hanya tekan; putaran bergantung dukungan encoder firmware (lihat DESIGN.id.md §2 #3).'}));
   }
   const pt=$('#ptabs');pt.innerHTML='';
   for(const k of Object.keys(PAL))pt.append(el('button',{role:'tab','aria-selected':String(k===state.palette),text:k,onclick:()=>{state.palette=k;renderKeymap();}}));
@@ -649,7 +649,7 @@ function renderBanner(){
 /* ===== Lighting (menu v3 + showIf) ===== */
 function evalIf(expr){
   const s=expr.replace(/\{(\w+)\}/g,(_,id)=>{const v=state.light[id];return Array.isArray(v)?v[0]:v;});
-  /* Prototipe: validasi karakter lalu Function. Produksi: parser ekspresi sendiri (RANCANGAN.md §8.3). */
+  /* Prototipe: validasi karakter lalu Function. Produksi: parser ekspresi sendiri (DESIGN.id.md §8.3). */
   if(!/^[\d\s!=&|<>()]+$/.test(s))return true;
   try{return !!Function('"use strict";return ('+s+')')();}catch{return true;}
 }

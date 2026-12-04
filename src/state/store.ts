@@ -28,6 +28,7 @@ import type { SnapshotReason, SnapshotStore, StoredSnapshot } from '../core/stor
 import type { Transport } from '../core/transport/types';
 import type { ClientOptions } from '../core/via/client';
 import { ViaUnhandled } from '../core/via/errors';
+import { tr } from '../i18n';
 
 export type Status = 'idle' | 'connecting' | 'ready' | 'disconnected' | 'error';
 
@@ -37,7 +38,7 @@ export type MatrixResult = { ok: true; pressed: Set<string> } | { ok: false; mes
 
 export type HistoryItem = ({ kind: 'key' } & KeyChange) | ({ kind: 'encoder' } & EncoderChange);
 
-/** Bagian backup atau profil yang ikut ditulis ke keyboard. */
+/** Parts of a backup or profile that are written to the keyboard. */
 export interface RestoreParts {
   keymap: boolean;
   encoders: boolean;
@@ -55,11 +56,11 @@ export interface PreparedRestore {
   keyChanges: KeyChange[];
   encoderChanges: EncoderChange[];
   lightingChanges: LightingChange[];
-  /** Isi buffer makro yang akan ditulis, atau null bila makro tidak berubah. */
+  /** Macro buffer to write, or null when macros do not change. */
   macroTarget: Uint8Array | null;
   dangerous: number;
   layers: number[];
-  /** Bagian backup yang dilewati karena perangkat tidak menyediakannya. */
+  /** Parts of the backup skipped because the device does not provide them. */
   skipped: string[];
 }
 
@@ -89,7 +90,7 @@ export interface AppState {
   toast: string | null;
   snapshots: StoredSnapshot[];
   profiles: Profile[];
-  /** Profil yang terakhir diterapkan atau disimpan pada sambungan ini. */
+  /** Profile last applied or saved during this connection. */
   lastProfileId: string | null;
 
   loadStored(): Promise<void>;
@@ -101,6 +102,8 @@ export interface AppState {
   select(indices: number[]): void;
   toggleSelect(index: number): void;
   assignKeycode(code: number, opts?: { confirmed?: boolean }): Promise<AssignResult>;
+  /** Writes a keycode per key on the selected layer, as one undo step. */
+  assignMany(changes: { keyIndex: number; code: number }[], opts?: { confirmed?: boolean }): Promise<AssignResult>;
   assignEncoder(index: number, clockwise: boolean, code: number, opts?: { confirmed?: boolean }): Promise<AssignResult>;
   undo(): Promise<void>;
   redo(): Promise<void>;
@@ -126,7 +129,7 @@ export interface AppState {
 export interface AppDeps {
   definition: DeviceDefinition;
   snapshots: SnapshotStore;
-  /** Penyimpanan profil; bila tidak diberikan, profil hanya hidup selama sesi. */
+  /** Profile storage; without it profiles only live for the session. */
   profiles?: ProfileStore;
   openDevice: () => Promise<Transport | null>;
   findPaired: () => Promise<Transport | null>;
@@ -165,6 +168,11 @@ function withEncoder(encoders: number[][][] | null, layer: number, index: number
 
 const cloneEncoders = (e: number[][][] | null): number[][][] | null => (e ? e.map((l) => l.map((p) => [...p])) : null);
 
+const readOnly = (): string => tr('The device is in read only mode.', 'Perangkat dalam mode baca saja.');
+const connectFirst = (): string => tr('Connect the keyboard first.', 'Sambungkan keyboard dulu.');
+const profileLimit = (): string =>
+  tr(`The limit of ${PROFILE_LIMIT} profiles is reached. Delete one first.`, `Batas ${PROFILE_LIMIT} profil tercapai. Hapus salah satu dulu.`);
+
 export function createAppStore(deps: AppDeps) {
   const def = deps.definition;
   const { rows, cols } = def.matrix;
@@ -188,7 +196,7 @@ export function createAppStore(deps: AppDeps) {
   return createStore<AppState>()((set, get) => {
     const slotOf = (keyIndex: number): number => {
       const key = def.keys[keyIndex];
-      if (!key) throw new RangeError(`tombol ${keyIndex} tidak ada`);
+      if (!key) throw new RangeError(tr(`key ${keyIndex} does not exist`, `tombol ${keyIndex} tidak ada`));
       return key.row * cols + key.col;
     };
 
@@ -200,7 +208,7 @@ export function createAppStore(deps: AppDeps) {
         const st = await session.refresh();
         set({ keymap: st.keymap.map((w) => w.slice()), macroBuffer: st.macroBuffer?.slice() ?? null, encoders: cloneEncoders(st.encoders) });
       } catch {
-        /* perangkat mungkin terputus; status ditangani onClose */
+        /* the device may be gone; onClose handles the status */
       }
     };
 
@@ -286,6 +294,31 @@ export function createAppStore(deps: AppDeps) {
       if (items.length) set((st) => ({ past: [...st.past, items].slice(-HISTORY_LIMIT), future: [] }));
     };
 
+    /** Writes keys of one layer and records what was written as a single history step. */
+    const writeKeys = async (layer: number, changes: { keyIndex: number; code: number }[]): Promise<AssignResult> => {
+      const applied: HistoryItem[] = [];
+      set({ busy: true });
+      try {
+        for (const { keyIndex, code } of changes) {
+          const from = get().keymap[layer]?.[slotOf(keyIndex)] ?? 0;
+          if (from === code) continue;
+          const item: HistoryItem = { kind: 'key', layer, keyIndex, from, to: code };
+          await writeItems([item], 'to');
+          applied.push(item);
+        }
+        pushHistory(applied);
+        return { ok: true };
+      } catch (e) {
+        await resync();
+        pushHistory(applied);
+        const msg = message(e);
+        notify(`${tr('Writing the keycode failed', 'Gagal menulis keycode')}: ${msg}`);
+        return { ok: false, reason: 'error', message: msg };
+      } finally {
+        set({ busy: false });
+      }
+    };
+
     const runLightingWrites = async (): Promise<void> => {
       if (!session || pendingLighting.size === 0) return;
       const batch = [...pendingLighting];
@@ -293,7 +326,7 @@ export function createAppStore(deps: AppDeps) {
       try {
         for (const [id, value] of batch) await session.setLighting(id, value);
       } catch (e) {
-        notify(`Gagal menulis lighting: ${message(e)}`);
+        notify(`${tr('Writing lighting failed', 'Gagal menulis lighting')}: ${message(e)}`);
       }
     };
 
@@ -303,14 +336,14 @@ export function createAppStore(deps: AppDeps) {
         const values = await session.commitLighting();
         set({ lighting: { ...values } });
       } catch (e) {
-        notify(`Gagal menyimpan lighting: ${message(e)}`);
+        notify(`${tr('Saving lighting failed', 'Gagal menyimpan lighting')}: ${message(e)}`);
       }
     };
 
     const checkWrite = (code: number): AssignResult | null => {
       const s = get();
-      if (s.status !== 'ready' || !s.writable) return { ok: false, reason: 'error', message: 'Perangkat dalam mode baca saja.' };
-      if (!isKnownRange(code)) return { ok: false, reason: 'error', message: `Keycode ${hex4(code)} di luar rentang yang dikenal.` };
+      if (s.status !== 'ready' || !s.writable) return { ok: false, reason: 'error', message: readOnly() };
+      if (!isKnownRange(code)) return { ok: false, reason: 'error', message: tr(`Keycode ${hex4(code)} is outside the known ranges.`, `Keycode ${hex4(code)} di luar rentang yang dikenal.`) };
       return null;
     };
 
@@ -351,7 +384,7 @@ export function createAppStore(deps: AppDeps) {
           const t = await deps.findPaired();
           if (t) await connectWith(t, false);
         } catch {
-          /* tanpa izin sebelumnya: biarkan pengguna menekan Sambungkan */
+          /* no earlier permission: let the user press Connect */
         }
         await get().loadStored();
       },
@@ -368,7 +401,7 @@ export function createAppStore(deps: AppDeps) {
         } catch (e) {
           set({
             status: 'error',
-            error: `${message(e)}. Tutup VIA atau aplikasi lain yang memakai keyboard, lalu coba lagi.`,
+            error: `${message(e)}. ${tr('Close VIA or other apps that use the keyboard, then try again.', 'Tutup VIA atau aplikasi lain yang memakai keyboard, lalu coba lagi.')}`,
           });
         }
       },
@@ -416,46 +449,37 @@ export function createAppStore(deps: AppDeps) {
         const s = get();
         const danger = dangerOf(code, keycodeContext(def, s.customBase));
         if (danger && !opts.confirmed) return { ok: false, reason: 'danger', message: danger.reason };
-        if (s.selected.length === 0) return { ok: false, reason: 'error', message: 'Pilih tombol di kanvas dulu.' };
+        if (s.selected.length === 0) return { ok: false, reason: 'error', message: tr('Pick a key on the canvas first.', 'Pilih tombol di kanvas dulu.') };
 
-        return enqueue(async (): Promise<AssignResult> => {
-          const layer = get().layer;
-          const applied: HistoryItem[] = [];
-          set({ busy: true });
-          try {
-            for (const keyIndex of get().selected) {
-              const from = get().keymap[layer]?.[slotOf(keyIndex)] ?? 0;
-              if (from === code) continue;
-              const item: HistoryItem = { kind: 'key', layer, keyIndex, from, to: code };
-              await writeItems([item], 'to');
-              applied.push(item);
-            }
-            pushHistory(applied);
-            return { ok: true };
-          } catch (e) {
-            await resync();
-            pushHistory(applied);
-            const msg = message(e);
-            notify(`Gagal menulis keycode: ${msg}`);
-            return { ok: false, reason: 'error', message: msg };
-          } finally {
-            set({ busy: false });
-          }
-        });
+        return enqueue(() => writeKeys(get().layer, get().selected.map((keyIndex) => ({ keyIndex, code }))));
+      },
+
+      async assignMany(changes, opts = {}) {
+        for (const c of changes) {
+          const refused = checkWrite(c.code);
+          if (refused) return refused;
+          if (!def.keys[c.keyIndex]) return { ok: false, reason: 'error', message: tr(`key ${c.keyIndex} does not exist`, `tombol ${c.keyIndex} tidak ada`) };
+        }
+        const ctx = keycodeContext(def, get().customBase);
+        const danger = changes.map((c) => dangerOf(c.code, ctx)).find((d) => d !== null);
+        if (danger && !opts.confirmed) return { ok: false, reason: 'danger', message: danger.reason };
+        // the layer on screen when asked, even if the user switches while the queue runs
+        const layer = get().layer;
+        return enqueue(() => writeKeys(layer, changes));
       },
 
       async assignEncoder(index, clockwise, code, opts = {}) {
         const refused = checkWrite(code);
         if (refused) return refused;
         const s = get();
-        if (!s.encoders) return { ok: false, reason: 'error', message: 'Putaran knob tidak tersedia pada perangkat ini.' };
+        if (!s.encoders) return { ok: false, reason: 'error', message: tr('Knob rotation is not available on this device.', 'Putaran knob tidak tersedia pada perangkat ini.') };
         const danger = dangerOf(code, keycodeContext(def, s.customBase));
         if (danger && !opts.confirmed) return { ok: false, reason: 'danger', message: danger.reason };
 
         return enqueue(async (): Promise<AssignResult> => {
           const layer = get().layer;
           const from = get().encoders?.[layer]?.[index]?.[clockwise ? 1 : 0];
-          if (from === undefined) return { ok: false, reason: 'error', message: 'Encoder tidak ditemukan.' };
+          if (from === undefined) return { ok: false, reason: 'error', message: tr('Encoder not found.', 'Encoder tidak ditemukan.') };
           if (from === code) return { ok: true };
           set({ busy: true });
           try {
@@ -466,7 +490,7 @@ export function createAppStore(deps: AppDeps) {
           } catch (e) {
             await resync();
             const msg = message(e);
-            notify(`Gagal menulis putaran knob: ${msg}`);
+            notify(`${tr('Writing the knob rotation failed', 'Gagal menulis putaran knob')}: ${msg}`);
             return { ok: false, reason: 'error', message: msg };
           } finally {
             set({ busy: false });
@@ -485,7 +509,7 @@ export function createAppStore(deps: AppDeps) {
             set((st) => ({ past: st.past.slice(0, -1), future: [...st.future, group], layer: group[0]?.layer ?? st.layer }));
           } catch (e) {
             await resync();
-            notify(`Gagal mengurungkan: ${message(e)}`);
+            notify(`${tr('Undo failed', 'Gagal mengurungkan')}: ${message(e)}`);
           } finally {
             set({ busy: false });
           }
@@ -503,7 +527,7 @@ export function createAppStore(deps: AppDeps) {
             set((st) => ({ future: st.future.slice(0, -1), past: [...st.past, group], layer: group[0]?.layer ?? st.layer }));
           } catch (e) {
             await resync();
-            notify(`Gagal mengulangi: ${message(e)}`);
+            notify(`${tr('Redo failed', 'Gagal mengulangi')}: ${message(e)}`);
           } finally {
             set({ busy: false });
           }
@@ -540,10 +564,10 @@ export function createAppStore(deps: AppDeps) {
 
       async saveMacros(entries) {
         const s = get();
-        if (s.status !== 'ready' || !s.writable) return { ok: false, message: 'Perangkat dalam mode baca saja.' };
+        if (s.status !== 'ready' || !s.writable) return { ok: false, message: readOnly() };
         const current = s.macroBuffer;
-        if (!current) return { ok: false, message: 'Makro tidak tersedia pada perangkat ini.' };
-        if (entries.length !== s.macroCount) return { ok: false, message: `Jumlah makro harus ${s.macroCount}.` };
+        if (!current) return { ok: false, message: tr('Macros are not available on this device.', 'Makro tidak tersedia pada perangkat ini.') };
+        if (entries.length !== s.macroCount) return { ok: false, message: tr(`There must be ${s.macroCount} macros.`, `Jumlah makro harus ${s.macroCount}.`) };
         let next: Uint8Array;
         try {
           next = encodeMacroBuffer(entries, current.length);
@@ -551,7 +575,7 @@ export function createAppStore(deps: AppDeps) {
           return { ok: false, message: e instanceof MacroError ? e.message : message(e) };
         }
         return enqueue(async (): Promise<SaveResult> => {
-          if (!session) return { ok: false, message: 'Tidak terhubung.' };
+          if (!session) return { ok: false, message: tr('Not connected.', 'Tidak terhubung.') };
           set({ busy: true });
           try {
             await session.saveMacroBuffer(next);
@@ -560,7 +584,7 @@ export function createAppStore(deps: AppDeps) {
           } catch (e) {
             await resync();
             const msg = message(e);
-            notify(`Gagal menyimpan makro: ${msg}`);
+            notify(`${tr('Saving macros failed', 'Gagal menyimpan makro')}: ${msg}`);
             return { ok: false, message: msg };
           } finally {
             set({ busy: false });
@@ -569,7 +593,7 @@ export function createAppStore(deps: AppDeps) {
       },
 
       async readMatrix() {
-        if (!session || get().status !== 'ready') return { ok: false, message: 'Tidak terhubung.', unsupported: false };
+        if (!session || get().status !== 'ready') return { ok: false, message: tr('Not connected.', 'Tidak terhubung.'), unsupported: false };
         try {
           const bytes = await session.client.readMatrixState(rows, cols);
           return { ok: true, pressed: decodeMatrix(bytes, rows, cols) };
@@ -586,7 +610,7 @@ export function createAppStore(deps: AppDeps) {
 
       prepareRestore(text, parts = ALL_PARTS) {
         const s = get();
-        if (s.status !== 'ready') return { ok: false, error: 'Sambungkan keyboard dulu.' };
+        if (s.status !== 'ready') return { ok: false, error: connectFirst() };
         const parsed = parseBackup(text, def, Math.min(s.layerCount, MAX_LAYERS));
         if (!parsed.ok) return parsed;
         const { backup } = parsed;
@@ -596,7 +620,7 @@ export function createAppStore(deps: AppDeps) {
 
         let encoderChanges: EncoderChange[] = [];
         if (parts.encoders && backup.encoders) {
-          if (!s.encoders) skipped.push('Putaran knob dalam backup dilewati karena perangkat ini tidak menyediakannya.');
+          if (!s.encoders) skipped.push(tr('Knob rotation in the backup is skipped because this device does not provide it.', 'Putaran knob dalam backup dilewati karena perangkat ini tidak menyediakannya.'));
           else encoderChanges = diffEncoders(s.encoders, backupEncoders(backup));
         }
 
@@ -604,11 +628,12 @@ export function createAppStore(deps: AppDeps) {
         if (parts.macros && backup.macros) {
           const current = s.macroBuffer;
           if (!current) {
-            skipped.push('Makro dalam backup dilewati karena perangkat ini tidak menyediakannya.');
+            skipped.push(tr('Macros in the backup are skipped because this device does not provide them.', 'Makro dalam backup dilewati karena perangkat ini tidak menyediakannya.'));
           } else if (backup.macros.count !== s.macroCount) {
-            return { ok: false, error: `Jumlah slot makro backup (${backup.macros.count}) berbeda dari perangkat (${s.macroCount}).` };
+            const [from, to] = [backup.macros.count, s.macroCount];
+            return { ok: false, error: tr(`The backup has ${from} macro slots, the device ${to}.`, `Jumlah slot makro backup (${from}) berbeda dari perangkat (${to}).`) };
           } else if (backup.macros.bytes.length / 2 > current.length) {
-            return { ok: false, error: 'Isi makro backup lebih besar dari memori makro perangkat.' };
+            return { ok: false, error: tr('The macros in the backup are larger than the macro memory of the device.', 'Isi makro backup lebih besar dari memori makro perangkat.') };
           } else {
             const target = macroBufferFromHex(backup.macros.bytes, current.length);
             if (!sameBytes(target, current)) macroTarget = target;
@@ -634,9 +659,9 @@ export function createAppStore(deps: AppDeps) {
 
       async applyRestore(prepared, opts = {}) {
         const s = get();
-        if (s.status !== 'ready' || !s.writable) return { ok: false, reason: 'error', message: 'Perangkat dalam mode baca saja.' };
+        if (s.status !== 'ready' || !s.writable) return { ok: false, reason: 'error', message: readOnly() };
         if (prepared.dangerous > 0 && !opts.confirmedDanger) {
-          return { ok: false, reason: 'danger', message: `${prepared.dangerous} keycode berisiko ikut dipulihkan.` };
+          return { ok: false, reason: 'danger', message: tr(`Risky keycodes included in the restore: ${prepared.dangerous}.`, `${prepared.dangerous} keycode berisiko ikut dipulihkan.`) };
         }
         await get().flushLighting();
         return enqueue(async (): Promise<RestoreResult> => {
@@ -687,8 +712,8 @@ export function createAppStore(deps: AppDeps) {
 
       async saveProfile(name, note) {
         const s = get();
-        if (s.status !== 'ready' || s.keymap.length === 0) return { ok: false, message: 'Sambungkan keyboard dulu untuk menyimpan profil.' };
-        if (s.profiles.length >= PROFILE_LIMIT) return { ok: false, message: `Batas ${PROFILE_LIMIT} profil tercapai. Hapus salah satu dulu.` };
+        if (s.status !== 'ready' || s.keymap.length === 0) return { ok: false, message: tr('Connect the keyboard first to save a profile.', 'Sambungkan keyboard dulu untuk menyimpan profil.') };
+        if (s.profiles.length >= PROFILE_LIMIT) return { ok: false, message: profileLimit() };
         const bad = checkProfileName(name, s.profiles);
         if (bad) return { ok: false, message: bad };
         try {
@@ -697,29 +722,29 @@ export function createAppStore(deps: AppDeps) {
           set({ profiles: await profileStore.list(), lastProfileId: profile.id });
           return { ok: true, profile };
         } catch (e) {
-          return { ok: false, message: `Gagal menyimpan profil: ${message(e)}` };
+          return { ok: false, message: `${tr('Saving the profile failed', 'Gagal menyimpan profil')}: ${message(e)}` };
         }
       },
 
       async overwriteProfile(id) {
         const s = get();
         const old = s.profiles.find((p) => p.id === id);
-        if (!old) return { ok: false, message: 'Profil tidak ditemukan.' };
-        if (s.status !== 'ready' || s.keymap.length === 0) return { ok: false, message: 'Sambungkan keyboard dulu.' };
+        if (!old) return { ok: false, message: tr('Profile not found.', 'Profil tidak ditemukan.') };
+        if (s.status !== 'ready' || s.keymap.length === 0) return { ok: false, message: connectFirst() };
         try {
           const profile: Profile = { ...old, updatedAt: new Date().toISOString(), backup: createBackup(def, s) };
           await profileStore.put(profile);
           set({ profiles: await profileStore.list(), lastProfileId: profile.id });
           return { ok: true, profile };
         } catch (e) {
-          return { ok: false, message: `Gagal memperbarui profil: ${message(e)}` };
+          return { ok: false, message: `${tr('Updating the profile failed', 'Gagal memperbarui profil')}: ${message(e)}` };
         }
       },
 
       async editProfile(id, name, note) {
         const s = get();
         const old = s.profiles.find((p) => p.id === id);
-        if (!old) return { ok: false, message: 'Profil tidak ditemukan.' };
+        if (!old) return { ok: false, message: tr('Profile not found.', 'Profil tidak ditemukan.') };
         const bad = checkProfileName(name, s.profiles, id);
         if (bad) return { ok: false, message: bad };
         try {
@@ -728,7 +753,7 @@ export function createAppStore(deps: AppDeps) {
           set({ profiles: await profileStore.list() });
           return { ok: true, profile };
         } catch (e) {
-          return { ok: false, message: `Gagal mengubah profil: ${message(e)}` };
+          return { ok: false, message: `${tr('Changing the profile failed', 'Gagal mengubah profil')}: ${message(e)}` };
         }
       },
 
@@ -740,7 +765,7 @@ export function createAppStore(deps: AppDeps) {
 
       async importProfile(text, fallbackName) {
         const s = get();
-        if (s.profiles.length >= PROFILE_LIMIT) return { ok: false, message: `Batas ${PROFILE_LIMIT} profil tercapai. Hapus salah satu dulu.` };
+        if (s.profiles.length >= PROFILE_LIMIT) return { ok: false, message: profileLimit() };
         const maxLayers = s.status === 'ready' ? Math.min(s.layerCount, MAX_LAYERS) : MAX_LAYERS;
         const parsed = parseProfileFile(text, def, maxLayers, fallbackName);
         if (!parsed.ok) return { ok: false, message: parsed.error };
@@ -750,7 +775,7 @@ export function createAppStore(deps: AppDeps) {
           set({ profiles: await profileStore.list() });
           return { ok: true, profile };
         } catch (e) {
-          return { ok: false, message: `Gagal menyimpan profil: ${message(e)}` };
+          return { ok: false, message: `${tr('Saving the profile failed', 'Gagal menyimpan profil')}: ${message(e)}` };
         }
       },
 

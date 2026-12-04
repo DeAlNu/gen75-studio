@@ -87,11 +87,8 @@ h2 {
 }
 
 h3 {
-  font-size: 13px;
-  margin: 0 0 8px;
-  color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.6px;
+  font-size: 14px;
+  margin: 0 0 10px;
 }
 
 p {
@@ -330,7 +327,7 @@ select {
   font-size: 12.5px;
 }
 
-/* kanvas keyboard */
+/* keyboard canvas */
 .boardwrap {
   min-width: 0;
   overflow-x: auto;
@@ -457,7 +454,7 @@ button.key {
   color: var(--text);
 }
 
-/* palet */
+/* palette */
 .palette-head {
   display: flex;
   flex-wrap: wrap;
@@ -562,6 +559,201 @@ legend {
   font-variant-numeric: tabular-nums;
 }
 
+/* lighting themes: each tile is a small picture of the keyboard in its colors */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+  gap: 10px;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px;
+  text-align: left;
+  background: var(--panel2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.tile:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.tile[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.tile:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.board-strip {
+  position: relative;
+  display: block;
+  height: 46px;
+  border-radius: 6px;
+}
+
+/* gaps between the little keys */
+.board-strip::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--panel2);
+  border-radius: 6px;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 9px, var(--panel2) 9px 11px),
+    repeating-linear-gradient(0deg, transparent 0 12px, var(--panel2) 12px 14px);
+}
+
+/* kept small so the themes are visible without scrolling */
+.pv-card {
+  max-width: 560px;
+}
+
+/* color picker */
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.swatch {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.swatch[aria-pressed='true'] {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.swatch:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.current {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.current .chip {
+  width: 56px;
+  height: 28px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.slide {
+  display: grid;
+  grid-template-columns: 140px minmax(160px, 420px) 48px;
+  gap: 8px 12px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.slide input[type='range'] {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+.slide input.hue,
+.slide input.sat {
+  appearance: none;
+  height: 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.slide input.hue {
+  background: linear-gradient(90deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+}
+
+.slide input.sat {
+  background: linear-gradient(90deg, #fff, var(--full));
+}
+
+.slide input.hue::-webkit-slider-thumb,
+.slide input.sat::-webkit-slider-thumb {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: 0 0 0 1px #000;
+}
+
+.ends {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 8px;
+  align-items: center;
+  color: var(--muted);
+}
+
+.input.hex {
+  width: 110px;
+}
+
+/* labelled rows of choices: effects and templates */
+.effects {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr);
+  gap: 8px 12px;
+  align-items: baseline;
+  margin-bottom: 10px;
+}
+
+.effects > span:last-child {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.playlist {
+  margin: 0 0 12px;
+  padding-left: 22px;
+}
+
+.templates {
+  margin-top: 6px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+
+.template-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 520px;
+}
+
+textarea.input {
+  font: inherit;
+  color: inherit;
+  resize: vertical;
+}
+
+.fn .btn {
+  align-self: flex-start;
+}
+
 /* backup */
 .snaps {
   list-style: none;
@@ -579,7 +771,7 @@ legend {
   border-bottom: 1px solid var(--line);
 }
 
-/* tombol bertanda, banner, kartu fungsi */
+/* marked keys, banner, function cards */
 .btn[aria-pressed='true'] {
   border-color: var(--accent);
   color: var(--accent);
@@ -656,7 +848,7 @@ legend {
   font-size: 18px;
 }
 
-/* makro */
+/* macros */
 .slots {
   display: flex;
   flex-wrap: wrap;
@@ -723,7 +915,7 @@ legend {
   background: var(--accent);
 }
 
-/* layar sambung */
+/* connect screen */
 .connect {
   max-width: 640px;
 }
@@ -738,7 +930,7 @@ legend {
   margin: 0 0 14px;
 }
 
-/* dialog dan toast */
+/* dialog and toast */
 .dialog {
   background: var(--panel);
   color: var(--text);
@@ -746,6 +938,10 @@ legend {
   border-radius: 12px;
   padding: 18px 20px;
   max-width: min(480px, calc(100vw - 32px));
+}
+
+.dialog p {
+  white-space: pre-line;
 }
 
 .dialog::backdrop {
@@ -778,7 +974,7 @@ legend {
   opacity: 1;
 }
 
-/* profil dan perbandingan */
+/* profiles and compare */
 .input.grow {
   flex: 1 1 200px;
   min-width: 0;
@@ -896,7 +1092,9 @@ legend {
   }
 
   .ctl,
-  .act {
+  .act,
+  .effects,
+  .slide {
     grid-template-columns: 1fr;
   }
 }

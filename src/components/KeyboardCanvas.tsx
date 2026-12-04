@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, MouseEvent } from 'react';
 import type { PhysicalKey } from '../core/definition/types';
+import { tr } from '../i18n';
 
 interface Props {
   keys: PhysicalKey[];
@@ -69,7 +70,7 @@ export function KeyboardCanvas(p: Props) {
               className={cls}
               style={style}
               title={p.title?.(k)}
-              aria-label={`Tombol ${k.row},${k.col}: ${p.legend?.(k) ?? ''}`}
+              aria-label={`${tr('Key', 'Tombol')} ${k.row},${k.col}: ${p.legend?.(k) ?? ''}`}
               aria-pressed={sel}
               onClick={(e) => p.onKeyClick?.(k, e)}
             >

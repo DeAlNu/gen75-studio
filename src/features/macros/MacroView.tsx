@@ -1,21 +1,25 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { askConfirm } from '../../app/confirm';
+import { useSettings } from '../../app/useSettings';
 import { useUi } from '../../app/useUi';
 import { hidFromEventCode } from '../../core/hid-codes';
+import { Q } from '../../core/keycodes';
 import { BASIC_KEYS } from '../../core/keycodes/basic';
-import { macroUsage, MacroRecorder, parseMacroBuffer, validateEntry } from '../../core/macros';
+import { actionLabel, macroUsage, MacroRecorder, parseMacroBuffer, validateEntry } from '../../core/macros';
 import type { MacroAction, MacroEntry } from '../../core/macros';
 import { appStore, useApp } from '../../state/app';
+import { tr } from '../../i18n';
+import { MacroTemplates } from './MacroTemplates';
 
 const KEY_OPTIONS = BASIC_KEYS.filter((k) => k.code >= 2);
 
-const KIND_LABEL: Record<MacroAction['kind'], string> = {
-  tap: 'Ketuk',
-  down: 'Tahan',
-  up: 'Lepas',
-  delay: 'Jeda',
-  text: 'Teks',
-};
+const kindLabels = (): Record<MacroAction['kind'], string> => ({
+  tap: tr('Tap', 'Ketuk'),
+  down: tr('Hold', 'Tahan'),
+  up: tr('Release', 'Lepas'),
+  delay: tr('Delay', 'Jeda'),
+  text: tr('Text', 'Teks'),
+});
 
 function defaultAction(kind: MacroAction['kind']): MacroAction {
   if (kind === 'delay') return { kind, ms: 100 };
@@ -33,6 +37,7 @@ export function MacroView() {
   const count = useApp((s) => s.macroCount);
   const writable = useApp((s) => s.writable);
   const busy = useApp((s) => s.busy);
+  const advanced = useSettings((s) => s.mode) === 'advanced';
   const drafts = useUi((s) => s.macroDrafts);
   const [current, setCurrent] = useState(0);
   const [recording, setRecording] = useState(false);
@@ -62,11 +67,17 @@ export function MacroView() {
     if (!rec) return;
     const actions = rec.finish(performance.now(), { delays: withDelays });
     if (actions.length === 0) {
-      setMessage({ text: 'Tidak ada tombol yang terekam.', bad: false });
+      setMessage({ text: tr('No keys were recorded.', 'Tidak ada tombol yang terekam.'), bad: false });
       return;
     }
     edit([...actionsOf(), ...actions]);
-    setMessage({ text: `${actions.length} aksi ditambahkan ke makro M${current}. Periksa lalu simpan ke keyboard.`, bad: false });
+    setMessage({
+      text: tr(
+        `Actions added to macro M${current}: ${actions.length}. Check them, then save to the keyboard.`,
+        `${actions.length} aksi ditambahkan ke makro M${current}. Periksa lalu simpan ke keyboard.`,
+      ),
+      bad: false,
+    });
   };
 
   useEffect(() => {
@@ -98,7 +109,7 @@ export function MacroView() {
 
   const startRecording = (): void => {
     if (entry?.kind !== 'actions') {
-      setMessage({ text: 'Makro ini berisi format yang tidak dikenal. Kosongkan dulu sebelum merekam.', bad: true });
+      setMessage({ text: tr('This macro holds an unknown format. Clear it before recording.', 'Makro ini berisi format yang tidak dikenal. Kosongkan dulu sebelum merekam.'), bad: true });
       return;
     }
     recorder.current = new MacroRecorder();
@@ -111,16 +122,47 @@ export function MacroView() {
     const res = await appStore.getState().saveMacros(effective);
     if (res.ok) {
       useUi.getState().clearMacroDrafts();
-      setMessage({ text: 'Makro tersimpan dan terverifikasi.', bad: false });
+      setMessage({ text: tr('Macros saved and verified.', 'Makro tersimpan dan terverifikasi.'), bad: false });
     } else {
       setMessage({ text: res.message, bad: true });
     }
   };
 
-  const clearCurrent = async (): Promise<void> => {
-    const hasContent = entry?.kind === 'raw' || (entry?.kind === 'actions' && entry.actions.length > 0);
+  const hasContent = entry?.kind === 'raw' || (entry?.kind === 'actions' && entry.actions.length > 0);
+
+  const applyTemplate = async (actions: MacroAction[]): Promise<void> => {
     if (hasContent) {
-      const ok = await askConfirm({ title: `Kosongkan makro M${current}?`, message: 'Isi makro ini dihapus dari draf. Baru berlaku di keyboard setelah disimpan.', confirmLabel: 'Kosongkan', danger: true });
+      const ok = await askConfirm({
+        title: tr(`Replace macro M${current}?`, `Ganti makro M${current}?`),
+        message: tr('The template takes the place of what the macro holds now.', 'Template menggantikan isi makro yang sekarang.'),
+        confirmLabel: tr('Replace', 'Ganti'),
+      });
+      if (!ok) return;
+    }
+    edit(actions);
+    setMessage({
+      text: tr(`M${current} is filled. Save it to the keyboard, then put it on a key.`, `M${current} sudah terisi. Simpan ke keyboard, lalu pasang ke tombol.`),
+      bad: false,
+    });
+  };
+
+  const putOnKey = (): void => {
+    useUi.getState().setPending({ code: Q.MACRO + current, label: `M${current}` });
+    useUi.getState().setTab('keymap');
+    appStore.getState().select([]);
+  };
+
+  const clearCurrent = async (): Promise<void> => {
+    if (hasContent) {
+      const ok = await askConfirm({
+        title: tr(`Clear macro M${current}?`, `Kosongkan makro M${current}?`),
+        message: tr(
+          'The content of this macro is removed from the draft. It reaches the keyboard only after saving.',
+          'Isi makro ini dihapus dari draf. Baru berlaku di keyboard setelah disimpan.',
+        ),
+        confirmLabel: tr('Clear', 'Kosongkan'),
+        danger: true,
+      });
       if (!ok) return;
     }
     edit([]);
@@ -129,9 +171,9 @@ export function MacroView() {
   if (!buffer) {
     return (
       <section>
-        <h2>Makro</h2>
+        <h2>{tr('Macros', 'Makro')}</h2>
         <div className="notice" role="status">
-          Makro tidak tersedia pada perangkat ini. Lihat peringatan di bagian atas untuk alasannya.
+          {tr('Macros are not available on this device. See the warning at the top for the reason.', 'Makro tidak tersedia pada perangkat ini. Lihat peringatan di bagian atas untuk alasannya.')}
         </div>
       </section>
     );
@@ -139,13 +181,20 @@ export function MacroView() {
 
   return (
     <section>
-      <h2>Makro</h2>
+      <h2>{tr('Macros', 'Makro')}</h2>
       <p className="hint">
-        Makro tersimpan di memori keyboard. Edit dulu sebagai draf, lalu simpan sekaligus. Pasang makro ke tombol lewat kategori Makro di palet
-        pada tab Keymap.
+        {advanced
+          ? tr(
+              'Macros live in the keyboard memory. Edit them as a draft, then save all at once. Put a macro on a key from the Macro category of the palette on the Keymap tab.',
+              'Makro tersimpan di memori keyboard. Edit dulu sebagai draf, lalu simpan sekaligus. Pasang makro ke tombol lewat kategori Makro di palet pada tab Keymap.',
+            )
+          : tr(
+              'A macro plays several key presses from a single key. Pick a slot, fill it from a template or record it, save, then put it on a key.',
+              'Makro menjalankan beberapa ketukan dari satu tombol. Pilih slot, isi dari template atau rekam, simpan, lalu pasang ke tombol.',
+            )}
       </p>
 
-      <div className="slots" role="group" aria-label="Slot makro">
+      <div className="slots" role="group" aria-label={tr('Macro slots', 'Slot makro')}>
         {effective.map((e, i) => {
           const empty = e.kind === 'actions' && e.actions.length === 0;
           return (
@@ -154,7 +203,7 @@ export function MacroView() {
               type="button"
               className={`slot${empty ? '' : ' filled'}${drafts[i] ? ' dirty' : ''}`}
               aria-pressed={i === current}
-              title={drafts[i] ? `M${i} (belum disimpan)` : `M${i}`}
+              title={drafts[i] ? `M${i} (${tr('not saved', 'belum disimpan')})` : `M${i}`}
               onClick={() => setCurrent(i)}
             >
               M{i}
@@ -165,96 +214,113 @@ export function MacroView() {
       </div>
 
       <div className="card">
-        <h3>Makro M{current}</h3>
+        <h3>{tr('Macro', 'Makro')} M{current}</h3>
 
         {entry?.kind === 'raw' ? (
           <div className="notice" role="note">
-            Makro ini memakai format yang belum didukung editor ({entry.bytes.length} byte). Isinya dijaga apa adanya selama tidak diubah.
+            {tr(
+              `This macro uses a format the editor does not support yet (${entry.bytes.length} byte). It is kept as is while unchanged.`,
+              `Makro ini memakai format yang belum didukung editor (${entry.bytes.length} byte). Isinya dijaga apa adanya selama tidak diubah.`,
+            )}
             <div className="mono">{entry.bytes.map((b) => b.toString(16).padStart(2, '0')).join(' ')}</div>
           </div>
         ) : (
           <>
-            {actionsOf().length === 0 && <p className="fine">Makro kosong. Tambahkan aksi atau rekam dari keyboard.</p>}
-            {actionsOf().map((a, i) => (
-              <div className="act" key={i}>
-                <select
-                  aria-label="Jenis aksi"
-                  value={a.kind}
-                  disabled={!writable}
-                  onChange={(e) => edit(actionsOf().map((x, j) => (j === i ? convert(x, e.target.value as MacroAction['kind']) : x)))}
-                >
-                  {(Object.keys(KIND_LABEL) as MacroAction['kind'][]).map((k) => (
-                    <option key={k} value={k}>
-                      {KIND_LABEL[k]}
-                    </option>
-                  ))}
-                </select>
-                {a.kind === 'delay' ? (
-                  <input
-                    className="input"
-                    type="number"
-                    min={1}
-                    max={65535}
-                    aria-label="Lama jeda dalam milidetik"
-                    value={a.ms}
-                    disabled={!writable}
-                    onChange={(e) => edit(actionsOf().map((x, j) => (j === i ? { kind: 'delay', ms: Number(e.target.value) } : x)))}
-                  />
-                ) : a.kind === 'text' ? (
-                  <input
-                    className="input"
-                    aria-label="Teks yang diketik"
-                    value={a.text}
-                    disabled={!writable}
-                    onChange={(e) => edit(actionsOf().map((x, j) => (j === i ? { kind: 'text', text: e.target.value } : x)))}
-                  />
-                ) : (
+            {actionsOf().length === 0 && (
+              <p className="fine">
+                {advanced
+                  ? tr('Empty macro. Add actions or record from the keyboard.', 'Makro kosong. Tambahkan aksi atau rekam dari keyboard.')
+                  : tr('This macro is empty. Choose a template below or record it.', 'Makro ini masih kosong. Pilih template di bawah atau rekam.')}
+              </p>
+            )}
+            {!advanced && actionsOf().length > 0 && (
+              <ol className="playlist" aria-label={tr('What this macro does', 'Yang dilakukan makro ini')}>
+                {actionsOf().map((a, i) => (
+                  <li key={i}>{actionLabel(a)}</li>
+                ))}
+              </ol>
+            )}
+            {advanced &&
+              actionsOf().map((a, i) => (
+                <div className="act" key={i}>
                   <select
-                    aria-label="Tombol"
-                    value={a.keycode}
+                    aria-label={tr('Action type', 'Jenis aksi')}
+                    value={a.kind}
                     disabled={!writable}
-                    onChange={(e) => edit(actionsOf().map((x, j) => (j === i && 'keycode' in x ? { ...x, keycode: Number(e.target.value) } : x)))}
+                    onChange={(e) => edit(actionsOf().map((x, j) => (j === i ? convert(x, e.target.value as MacroAction['kind']) : x)))}
                   >
-                    {KEY_OPTIONS.map((k) => (
-                      <option key={k.code} value={k.code}>
-                        {k.label} ({k.name})
+                    {(Object.keys(kindLabels()) as MacroAction['kind'][]).map((k) => (
+                      <option key={k} value={k}>
+                        {kindLabels()[k]}
                       </option>
                     ))}
                   </select>
-                )}
-                <span className="row">
-                  <button
-                    type="button"
-                    className="btn"
-                    aria-label="Naikkan aksi"
-                    disabled={!writable || i === 0}
-                    onClick={() => {
-                      const list = [...actionsOf()];
-                      [list[i - 1], list[i]] = [list[i] as MacroAction, list[i - 1] as MacroAction];
-                      edit(list);
-                    }}
-                  >
-                    Naik
-                  </button>
-                  <button
-                    type="button"
-                    className="btn"
-                    aria-label="Turunkan aksi"
-                    disabled={!writable || i === actionsOf().length - 1}
-                    onClick={() => {
-                      const list = [...actionsOf()];
-                      [list[i], list[i + 1]] = [list[i + 1] as MacroAction, list[i] as MacroAction];
-                      edit(list);
-                    }}
-                  >
-                    Turun
-                  </button>
-                  <button type="button" className="btn" aria-label="Hapus aksi" disabled={!writable} onClick={() => edit(actionsOf().filter((_, j) => j !== i))}>
-                    Hapus
-                  </button>
-                </span>
-              </div>
-            ))}
+                  {a.kind === 'delay' ? (
+                    <input
+                      className="input"
+                      type="number"
+                      min={1}
+                      max={65535}
+                      aria-label={tr('Delay in milliseconds', 'Lama jeda dalam milidetik')}
+                      value={a.ms}
+                      disabled={!writable}
+                      onChange={(e) => edit(actionsOf().map((x, j) => (j === i ? { kind: 'delay', ms: Number(e.target.value) } : x)))}
+                    />
+                  ) : a.kind === 'text' ? (
+                    <input
+                      className="input"
+                      aria-label={tr('Text to type', 'Teks yang diketik')}
+                      value={a.text}
+                      disabled={!writable}
+                      onChange={(e) => edit(actionsOf().map((x, j) => (j === i ? { kind: 'text', text: e.target.value } : x)))}
+                    />
+                  ) : (
+                    <select
+                      aria-label={tr('Key', 'Tombol')}
+                      value={a.keycode}
+                      disabled={!writable}
+                      onChange={(e) => edit(actionsOf().map((x, j) => (j === i && 'keycode' in x ? { ...x, keycode: Number(e.target.value) } : x)))}
+                    >
+                      {KEY_OPTIONS.map((k) => (
+                        <option key={k.code} value={k.code}>
+                          {k.label} ({k.name})
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                  <span className="row">
+                    <button
+                      type="button"
+                      className="btn"
+                      aria-label={tr('Move action up', 'Naikkan aksi')}
+                      disabled={!writable || i === 0}
+                      onClick={() => {
+                        const list = [...actionsOf()];
+                        [list[i - 1], list[i]] = [list[i] as MacroAction, list[i - 1] as MacroAction];
+                        edit(list);
+                      }}
+                    >
+                      {tr('Up', 'Naik')}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn"
+                      aria-label={tr('Move action down', 'Turunkan aksi')}
+                      disabled={!writable || i === actionsOf().length - 1}
+                      onClick={() => {
+                        const list = [...actionsOf()];
+                        [list[i], list[i + 1]] = [list[i + 1] as MacroAction, list[i] as MacroAction];
+                        edit(list);
+                      }}
+                    >
+                      {tr('Down', 'Turun')}
+                    </button>
+                    <button type="button" className="btn" aria-label={tr('Delete action', 'Hapus aksi')} disabled={!writable} onClick={() => edit(actionsOf().filter((_, j) => j !== i))}>
+                      {tr('Delete', 'Hapus')}
+                    </button>
+                  </span>
+                </div>
+              ))}
           </>
         )}
 
@@ -265,7 +331,7 @@ export function MacroView() {
         )}
 
         <div className="row">
-          {(['tap', 'down', 'up', 'delay', 'text'] as const).map((k) => (
+          {advanced && (['tap', 'down', 'up', 'delay', 'text'] as const).map((k) => (
             <button
               key={k}
               type="button"
@@ -273,11 +339,11 @@ export function MacroView() {
               disabled={!writable || entry?.kind === 'raw' || recording}
               onClick={() => edit([...actionsOf(), defaultAction(k)])}
             >
-              + {KIND_LABEL[k]}
+              + {kindLabels()[k]}
             </button>
           ))}
           <button type="button" className="btn" disabled={!writable || recording} onClick={() => void clearCurrent()}>
-            Kosongkan
+            {tr('Clear', 'Kosongkan')}
           </button>
         </div>
 
@@ -285,29 +351,33 @@ export function MacroView() {
           {recording ? (
             <>
               <button type="button" className="btn danger" onClick={() => stopRef.current()}>
-                Berhenti merekam
+                {tr('Stop recording', 'Berhenti merekam')}
               </button>
               <span className="fine" role="status">
-                Merekam: {recorded} peristiwa. Tekan tombol di keyboard, lalu klik Berhenti.
+                {tr(
+                  `Recording. Events: ${recorded}. Press keys on the keyboard, then click Stop.`,
+                  `Merekam: ${recorded} peristiwa. Tekan tombol di keyboard, lalu klik Berhenti.`,
+                )}
               </span>
             </>
           ) : (
             <>
               <button type="button" className="btn" disabled={!writable} onClick={startRecording}>
-                Rekam dari keyboard
+                {tr('Record from keyboard', 'Rekam dari keyboard')}
               </button>
               <label className="chk">
-                <input type="checkbox" checked={withDelays} onChange={(e) => setWithDelays(e.target.checked)} /> sertakan jeda
+                <input type="checkbox" checked={withDelays} onChange={(e) => setWithDelays(e.target.checked)} /> {tr('include delays', 'sertakan jeda')}
               </label>
             </>
           )}
         </div>
+        <MacroTemplates slot={current} disabled={!writable || recording} onUse={(actions) => void applyTemplate(actions)} />
       </div>
 
       <div className="card">
         <div className="row">
           <span className="val">
-            Memori makro: {usage.used} / {size} B
+            {tr('Macro memory', 'Memori makro')}: {usage.used} / {size} B
           </span>
           <div className="bar" aria-hidden="true">
             <i style={{ width: `${Math.min(100, (usage.used / Math.max(1, size)) * 100)}%` }} />
@@ -315,17 +385,22 @@ export function MacroView() {
         </div>
         {!usage.fits && (
           <div className="notice bad" role="alert">
-            Memori makro penuh. Kurangi isi makro sebelum menyimpan.
+            {tr('Macro memory is full. Shorten the macros before saving.', 'Memori makro penuh. Kurangi isi makro sebelum menyimpan.')}
           </div>
         )}
         <div className="row">
           <button type="button" className="btn primary" disabled={!canSave} onClick={() => void save()}>
-            Simpan ke keyboard{dirty > 0 ? ` (${dirty} makro)` : ''}
+            {tr('Save to keyboard', 'Simpan ke keyboard')}
+            {dirty > 0 ? ` (${dirty} ${tr('changed', 'makro')})` : ''}
           </button>
           <button type="button" className="btn" disabled={dirty === 0} onClick={() => useUi.getState().clearMacroDrafts()}>
-            Buang perubahan
+            {tr('Discard changes', 'Buang perubahan')}
+          </button>
+          <button type="button" className="btn" disabled={!writable || !hasContent || drafts[current] !== undefined} onClick={putOnKey}>
+            {tr(`Put M${current} on a key`, `Pasang M${current} ke tombol`)}
           </button>
         </div>
+        {drafts[current] !== undefined && <p className="fine">{tr('Save first, then the macro can go on a key.', 'Simpan dulu, baru makro bisa dipasang ke tombol.')}</p>}
         {message && (
           <div className={`notice${message.bad ? ' bad' : ''}`} role="status">
             {message.text}
@@ -333,7 +408,7 @@ export function MacroView() {
         )}
         {!writable && (
           <div className="notice" role="status">
-            Mode baca saja: makro hanya bisa dilihat.
+            {tr('Read only mode: macros can only be viewed.', 'Mode baca saja: makro hanya bisa dilihat.')}
           </div>
         )}
       </div>

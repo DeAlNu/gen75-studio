@@ -1,8 +1,8 @@
 {
   "name": "Gen75 Studio",
   "short_name": "Gen75",
-  "description": "Aplikasi konfigurasi keyboard ElecFox Gen 75",
-  "lang": "id",
+  "description": "Configuration app for the ElecFox Gen 75 keyboard",
+  "lang": "en",
   "dir": "ltr",
   "start_url": "./",
   "scope": "./",

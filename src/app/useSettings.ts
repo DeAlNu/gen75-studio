@@ -1,9 +1,15 @@
 import { create } from 'zustand';
+import { DEFAULT_LANG, isLang, setLanguage } from '../i18n';
+import type { Lang } from '../i18n';
 
 export type Theme = 'auto' | 'dark' | 'light';
+/** Easy shows presets and plain choices; advanced adds the manual controls. */
+export type Mode = 'easy' | 'advanced';
 
 interface Settings {
+  lang: Lang;
   theme: Theme;
+  mode: Mode;
   macLabels: boolean;
   showCoords: boolean;
   devMode: boolean;
@@ -12,7 +18,7 @@ interface Settings {
 
 const KEY = 'gen75-studio:settings';
 
-const defaults = { theme: 'auto' as Theme, macLabels: false, showCoords: false, devMode: false };
+const defaults = { lang: DEFAULT_LANG, theme: 'auto' as Theme, mode: 'easy' as Mode, macLabels: false, showCoords: false, devMode: false };
 
 function load(): typeof defaults {
   try {
@@ -20,7 +26,9 @@ function load(): typeof defaults {
     if (!raw) return defaults;
     const p = JSON.parse(raw) as Partial<typeof defaults>;
     return {
+      lang: isLang(p.lang) ? p.lang : defaults.lang,
       theme: p.theme === 'dark' || p.theme === 'light' || p.theme === 'auto' ? p.theme : defaults.theme,
+      mode: p.mode === 'advanced' ? 'advanced' : 'easy',
       macLabels: p.macLabels === true,
       showCoords: p.showCoords === true,
       devMode: p.devMode === true,
@@ -36,15 +44,21 @@ export function applyTheme(theme: Theme): void {
   else root.dataset.theme = theme;
 }
 
+const initial = load();
+// set before anything renders, so the first frame is already in the chosen language
+setLanguage(initial.lang);
+
 export const useSettings = create<Settings>((set, get) => ({
-  ...load(),
+  ...initial,
   update(patch) {
+    // before set(): the re-render it triggers must already read the new language
+    if (patch.lang) setLanguage(patch.lang);
     set(patch);
-    const { theme, macLabels, showCoords, devMode } = get();
+    const { lang, theme, mode, macLabels, showCoords, devMode } = get();
     try {
-      localStorage.setItem(KEY, JSON.stringify({ theme, macLabels, showCoords, devMode }));
+      localStorage.setItem(KEY, JSON.stringify({ lang, theme, mode, macLabels, showCoords, devMode }));
     } catch {
-      /* penyimpanan tidak tersedia; pengaturan hanya berlaku selama sesi */
+      /* storage is unavailable; settings only last for this session */
     }
   },
 }));

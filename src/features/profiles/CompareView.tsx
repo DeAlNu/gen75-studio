@@ -11,10 +11,11 @@ import { describeKeycode, KB_BASE_PROTOCOL_12 } from '../../core/keycodes';
 import { appStore, definition, useApp } from '../../state/app';
 import { keycodeContext } from '../../state/store';
 import { runRestore } from '../backup/runRestore';
+import { tr } from '../../i18n';
 
 const keys = visibleKeys(definition, defaultChoices(definition));
 const cols = definition.matrix.cols;
-const REASON = { connect: 'saat tersambung', manual: 'manual', 'before-restore': 'sebelum pemulihan' } as const;
+const reasons = () => ({ connect: tr('on connect', 'saat tersambung'), manual: 'manual', 'before-restore': tr('before a restore', 'sebelum pemulihan') }) as const;
 
 interface Source {
   id: string;
@@ -22,7 +23,7 @@ interface Source {
   backup: Backup;
 }
 
-const stamp = (iso: string): string => new Date(iso).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
+const stamp = (iso: string): string => new Date(iso).toLocaleString(tr('en-GB', 'id-ID'), { dateStyle: 'medium', timeStyle: 'short' });
 
 export function CompareView() {
   const a = useUi((s) => s.compareA);
@@ -48,9 +49,9 @@ export function CompareView() {
 
   const sources = useMemo<Source[]>(() => {
     const list: Source[] = [];
-    if (device) list.push({ id: 'device', label: 'Keyboard sekarang', backup: device });
-    for (const p of profileList) list.push({ id: `profile:${p.id}`, label: `Profil: ${p.name}`, backup: p.backup });
-    for (const s of snapshotList) list.push({ id: `snapshot:${s.id}`, label: `Snapshot ${stamp(s.takenAt)} (${REASON[s.reason]})`, backup: s.backup });
+    if (device) list.push({ id: 'device', label: tr('Current keyboard', 'Keyboard sekarang'), backup: device });
+    for (const p of profileList) list.push({ id: `profile:${p.id}`, label: `${tr('Profile', 'Profil')}: ${p.name}`, backup: p.backup });
+    for (const s of snapshotList) list.push({ id: `snapshot:${s.id}`, label: `Snapshot ${stamp(s.takenAt)} (${reasons()[s.reason]})`, backup: s.backup });
     return list;
   }, [device, profileList, snapshotList]);
 
@@ -76,15 +77,18 @@ export function CompareView() {
 
   const applyB = async (): Promise<void> => {
     if (!sb) return;
-    const out = await runRestore(JSON.stringify(sb.backup), { title: `Terapkan "${sb.label}" ke keyboard?`, confirmLabel: 'Terapkan' });
+    const out = await runRestore(JSON.stringify(sb.backup), {
+      title: tr(`Apply "${sb.label}" to the keyboard?`, `Terapkan "${sb.label}" ke keyboard?`),
+      confirmLabel: tr('Apply', 'Terapkan'),
+    });
     appStore.setState({ toast: out.text });
   };
 
   const options = (
     <>
-      {device && <option value="device">Keyboard sekarang</option>}
+      {device && <option value="device">{tr('Current keyboard', 'Keyboard sekarang')}</option>}
       {profileList.length > 0 && (
-        <optgroup label="Profil">
+        <optgroup label={tr('Profiles', 'Profil')}>
           {profileList.map((p) => (
             <option key={p.id} value={`profile:${p.id}`}>
               {p.name}
@@ -96,7 +100,7 @@ export function CompareView() {
         <optgroup label="Snapshot">
           {snapshotList.map((s) => (
             <option key={s.id} value={`snapshot:${s.id}`}>
-              {stamp(s.takenAt)} ({REASON[s.reason]})
+              {stamp(s.takenAt)} ({reasons()[s.reason]})
             </option>
           ))}
         </optgroup>
@@ -106,59 +110,66 @@ export function CompareView() {
 
   return (
     <section>
-      <h2>Bandingkan</h2>
+      <h2>{tr('Compare', 'Bandingkan')}</h2>
       <p className="hint">
-        Bandingkan dua sumber dari A ke B: keadaan keyboard sekarang, sebuah profil, atau snapshot. Perbedaan keymap, knob, makro, dan lighting
-        ditampilkan tanpa menulis apa pun ke keyboard.
+        {tr(
+          'Compare two sources from A to B: the current keyboard, a profile or a snapshot. Differences in keymap, knob, macros and lighting are shown without writing anything to the keyboard.',
+          'Bandingkan dua sumber dari A ke B: keadaan keyboard sekarang, sebuah profil, atau snapshot. Perbedaan keymap, knob, makro, dan lighting ditampilkan tanpa menulis apa pun ke keyboard.',
+        )}
       </p>
 
       <div className="card">
         <div className="row">
           <label className="fld">
-            <span>A (dasar)</span>
+            <span>A ({tr('base', 'dasar')})</span>
             <select value={sa ? a : ''} onChange={(e) => select('a', e.target.value)}>
-              <option value="">Pilih sumber</option>
+              <option value="">{tr('Pick a source', 'Pilih sumber')}</option>
               {options}
             </select>
           </label>
-          <button type="button" className="btn" onClick={() => useUi.getState().setCompare(b, a)} disabled={!a && !b} title="Tukar A dan B">
-            Tukar
+          <button type="button" className="btn" onClick={() => useUi.getState().setCompare(b, a)} disabled={!a && !b} title={tr('Swap A and B', 'Tukar A dan B')}>
+            {tr('Swap', 'Tukar')}
           </button>
           <label className="fld">
-            <span>B (pembanding)</span>
+            <span>B ({tr('other', 'pembanding')})</span>
             <select value={sb ? b : ''} onChange={(e) => select('b', e.target.value)}>
-              <option value="">Pilih sumber</option>
+              <option value="">{tr('Pick a source', 'Pilih sumber')}</option>
               {options}
             </select>
           </label>
         </div>
         {(missing(a) || missing(b)) && (
-          <div className="notice">{[a, b].some((x) => x === 'device') && !ready ? 'Sambungkan keyboard untuk memakai "Keyboard sekarang".' : 'Salah satu sumber tidak ditemukan lagi. Pilih ulang.'}</div>
+          <div className="notice">
+            {[a, b].some((x) => x === 'device') && !ready
+              ? tr('Connect the keyboard to use "Current keyboard".', 'Sambungkan keyboard untuk memakai "Keyboard sekarang".')
+              : tr('One of the sources no longer exists. Pick again.', 'Salah satu sumber tidak ditemukan lagi. Pilih ulang.')}
+          </div>
         )}
-        {sources.length === 0 && <p className="fine">Belum ada yang bisa dibandingkan. Simpan profil atau sambungkan keyboard.</p>}
+        {sources.length === 0 && <p className="fine">{tr('Nothing to compare yet. Save a profile or connect the keyboard.', 'Belum ada yang bisa dibandingkan. Simpan profil atau sambungkan keyboard.')}</p>}
       </div>
 
       {result && sa && sb && (
         <>
           <div className="card">
-            <h3>Ringkasan</h3>
+            <h3>{tr('Summary', 'Ringkasan')}</h3>
             {sa.id === sb.id ? (
-              <p>A dan B adalah sumber yang sama.</p>
+              <p>{tr('A and B are the same source.', 'A dan B adalah sumber yang sama.')}</p>
             ) : result.total === 0 ? (
               <p>
-                <span className="tag ok">identik</span> Tidak ada perbedaan pada bagian yang bisa dibandingkan.
+                <span className="tag ok">{tr('identical', 'identik')}</span> {tr('No differences in the parts that can be compared.', 'Tidak ada perbedaan pada bagian yang bisa dibandingkan.')}
               </p>
             ) : (
               <p>
+                {tr('Different: ', 'Berbeda: ')}
                 {[
                   result.keys.length && `${result.keys.length} keycode`,
-                  result.encoders?.length && `${result.encoders.length} putaran knob`,
-                  result.macros?.length && `${result.macros.length} makro`,
-                  result.lighting?.length && `${result.lighting.length} nilai lighting`,
+                  result.encoders?.length && `${result.encoders.length} ${tr('knob rotation', 'putaran knob')}`,
+                  result.macros?.length && `${result.macros.length} ${tr('macro', 'makro')}`,
+                  result.lighting?.length && `${result.lighting.length} ${tr('lighting value', 'nilai lighting')}`,
                 ]
                   .filter(Boolean)
-                  .join(', ')}{' '}
-                berbeda.
+                  .join(', ')}
+                .
               </p>
             )}
             <p className="fine">
@@ -172,7 +183,7 @@ export function CompareView() {
             {sa.id === 'device' && sb.id !== 'device' && result.total > 0 && (
               <div className="row">
                 <button type="button" className="btn primary" disabled={!writable || busy} onClick={() => void applyB()}>
-                  Terapkan B ke keyboard...
+                  {tr('Apply B to the keyboard...', 'Terapkan B ke keyboard...')}
                 </button>
               </div>
             )}
@@ -181,7 +192,7 @@ export function CompareView() {
           {result.keys.length > 0 && (
             <div className="card">
               <h3>Keymap</h3>
-              <div className="tabs" role="tablist" aria-label="Layer yang berbeda">
+              <div className="tabs" role="tablist" aria-label={tr('Layers that differ', 'Layer yang berbeda')}>
                 {changedLayers.map((l) => (
                   <button key={l} type="button" role="tab" className="tab" aria-selected={l === layer} onClick={() => setLayerPick(l)}>
                     Layer {l} <span className="tag">{countIn(l)}</span>
@@ -192,7 +203,7 @@ export function CompareView() {
                 keys={keys}
                 width={definition.width}
                 height={definition.height}
-                label={`Perbedaan keymap layer ${layer}`}
+                label={`${tr('Keymap differences, layer', 'Perbedaan keymap layer')} ${layer}`}
                 legend={(k) => labelOf(mapB[layer]?.[k.row * cols + k.col] ?? 0)}
                 title={(k) => {
                   const slot = k.row * cols + k.col;
@@ -200,12 +211,12 @@ export function CompareView() {
                 }}
                 keyClass={(k) => (changedKeys.has(k.index) ? 'diff' : 'same')}
               />
-              <p className="fine">Kanvas menampilkan isi B; tombol bergaris kuning berbeda dari A.</p>
+              <p className="fine">{tr('The canvas shows B; keys with a yellow outline differ from A.', 'Kanvas menampilkan isi B; tombol bergaris kuning berbeda dari A.')}</p>
               <div className="tablewrap">
                 <table className="difftab">
                   <thead>
                     <tr>
-                      <th>Tombol</th>
+                      <th>{tr('Key', 'Tombol')}</th>
                       <th>A</th>
                       <th>B</th>
                     </tr>
@@ -232,14 +243,14 @@ export function CompareView() {
 
           {result.encoders && result.encoders.length > 0 && (
             <div className="card">
-              <h3>Putaran knob</h3>
+              <h3>{tr('Knob rotation', 'Putaran knob')}</h3>
               <div className="tablewrap">
                 <table className="difftab">
                   <thead>
                     <tr>
                       <th>Layer</th>
                       <th>Knob</th>
-                      <th>Arah</th>
+                      <th>{tr('Direction', 'Arah')}</th>
                       <th>A</th>
                       <th>B</th>
                     </tr>
@@ -249,7 +260,7 @@ export function CompareView() {
                       <tr key={`${c.layer}-${c.index}-${c.clockwise}`}>
                         <td>{c.layer}</td>
                         <td>{c.index}</td>
-                        <td>{c.clockwise ? 'searah jarum jam' : 'berlawanan'}</td>
+                        <td>{c.clockwise ? tr('clockwise', 'searah jarum jam') : tr('counterclockwise', 'berlawanan')}</td>
                         <td>{labelOf(c.from)}</td>
                         <td>{labelOf(c.to)}</td>
                       </tr>
@@ -262,7 +273,7 @@ export function CompareView() {
 
           {result.macros && result.macros.length > 0 && (
             <div className="card">
-              <h3>Makro</h3>
+              <h3>{tr('Macros', 'Makro')}</h3>
               <div className="tablewrap">
                 <table className="difftab">
                   <thead>
@@ -293,7 +304,7 @@ export function CompareView() {
                 <table className="difftab">
                   <thead>
                     <tr>
-                      <th>Setelan</th>
+                      <th>{tr('Setting', 'Setelan')}</th>
                       <th>A</th>
                       <th>B</th>
                     </tr>

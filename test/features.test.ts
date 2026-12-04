@@ -56,15 +56,15 @@ async function connected(mock?: MockOptions) {
 
 const writes = (dev: MockViaDevice, cmd: number): number => dev.sent.filter((r) => r[0] === cmd).length;
 
-describe('ViaClient: makro, encoder, dan matriks', () => {
-  it('membaca jumlah slot, ukuran, dan isi buffer makro', async () => {
+describe('ViaClient: macros, encoder and matrix', () => {
+  it('reads the slot count, size and macro buffer', async () => {
     const { c, dev } = client();
     expect(await c.getMacroCount()).toBe(16);
     expect(await c.getMacroBufferSize()).toBe(1024);
     expect(Array.from(await c.readMacroBuffer(1024))).toEqual(Array.from(dev.macro));
   });
 
-  it('menulis buffer makro dalam potongan 28 byte', async () => {
+  it('writes the macro buffer in 28 byte chunks', async () => {
     const { c, dev } = client({}, true);
     const data = Uint8Array.from({ length: 60 }, (_, i) => 0x41 + (i % 26));
     await c.writeMacroBuffer(10, data);
@@ -76,14 +76,14 @@ describe('ViaClient: makro, encoder, dan matriks', () => {
     expect(Array.from(dev.macro.subarray(10, 70))).toEqual(Array.from(data));
   });
 
-  it('menolak penulisan makro dan encoder saat mode baca saja', async () => {
+  it('rejects macro and encoder writes in read only mode', async () => {
     const { c, dev } = client();
     await expect(c.writeMacroBuffer(0, Uint8Array.of(1, 2, 3))).rejects.toBeInstanceOf(ViaReadOnly);
     await expect(c.writeEncoder(0, 0, true, 0x04)).rejects.toBeInstanceOf(ViaReadOnly);
     expect(dev.sent).toHaveLength(0);
   });
 
-  it('membaca dan menulis keycode encoder dengan verifikasi', async () => {
+  it('reads and writes encoder keycodes with verification', async () => {
     const { c, dev } = client({}, true);
     expect(await c.readEncoder(0, 0, false)).toBe(0xaa);
     expect(await c.readEncoder(0, 0, true)).toBe(0xa9);
@@ -92,13 +92,42 @@ describe('ViaClient: makro, encoder, dan matriks', () => {
     expect(await c.readEncoder(0, 0, true)).toBe(0x04);
   });
 
-  it('melaporkan encoder yang tidak didukung firmware', async () => {
+  it('reports firmware without encoder support', async () => {
     const { c } = client({ encoders: false });
     await expect(c.readEncoder(0, 0, false)).rejects.toBeInstanceOf(ViaUnhandled);
   });
 
-  it('membaca keadaan matriks', async () => {
+  it('reads W, A, S and D as themselves from a protocol 12 reply', async () => {
+    // built by hand the way QMK does it: command, value id, first row, then two bytes per row, high byte first
+    const replies: Record<number, number[]> = {
+      0x01: [0x01, 0x00, 0x0c],
+      0x02: [0x02, 0x03, 0x00, 0, 0, 0, 0, 0x00, 0x04, 0x00, 0x0e],
+    };
+    let listener: (report: Uint8Array) => void = () => undefined;
+    const c = new ViaClient({
+      label: 'qmk',
+      vendorId: 0,
+      productId: 0,
+      send: async (report) => {
+        const reply = new Uint8Array(32);
+        reply.set(replies[report[0] as number] ?? []);
+        listener(reply);
+      },
+      subscribe: (l) => {
+        listener = l;
+        return () => undefined;
+      },
+      onClose: () => () => undefined,
+      close: async () => undefined,
+    });
+    await c.getProtocolVersion();
+    // W is 2,2 and A, S, D are 3,1 to 3,3 on this board
+    expect(decodeMatrix(await c.readMatrixState(6, 16), 6, 16)).toEqual(new Set(['2,2', '3,1', '3,2', '3,3']));
+  });
+
+  it('reads the matrix state', async () => {
     const { c, dev } = client();
+    await c.getProtocolVersion();
     dev.press(0, 1);
     dev.press(3, 15);
     const pressed = decodeMatrix(await c.readMatrixState(6, 16), 6, 16);
@@ -107,14 +136,14 @@ describe('ViaClient: makro, encoder, dan matriks', () => {
     expect(decodeMatrix(await c.readMatrixState(6, 16), 6, 16)).toEqual(new Set(['3,15']));
   });
 
-  it('melaporkan matriks yang tidak didukung firmware', async () => {
+  it('reports firmware without matrix support', async () => {
     const { c } = client({ matrixState: false });
     await expect(c.readMatrixState(6, 16)).rejects.toBeInstanceOf(ViaUnhandled);
   });
 });
 
-describe('DeviceSession: makro dan encoder', () => {
-  it('membaca makro dan encoder saat dibuka', async () => {
+describe('DeviceSession: macros and encoder', () => {
+  it('reads macros and encoder on open', async () => {
     const { state } = await session();
     expect(state.macroCount).toBe(16);
     expect(state.macroBuffer).toHaveLength(1024);
@@ -124,19 +153,19 @@ describe('DeviceSession: makro dan encoder', () => {
     expect(state.warnings).toEqual([]);
   });
 
-  it('memberi peringatan bila makro atau encoder tidak tersedia', async () => {
+  it('warns when macros or encoder are not available', async () => {
     const noMacro = await session({ macros: false });
     expect(noMacro.state.macroBuffer).toBeNull();
     expect(noMacro.state.macroCount).toBe(0);
-    expect(noMacro.state.warnings.join(' ')).toMatch(/Makro tidak tersedia/);
+    expect(noMacro.state.warnings.join(' ')).toMatch(/Macros are not available/);
     expect(noMacro.state.writable).toBe(true);
 
     const noEnc = await session({ encoders: false });
     expect(noEnc.state.encoders).toBeNull();
-    expect(noEnc.state.warnings.join(' ')).toMatch(/Putaran knob/);
+    expect(noEnc.state.warnings.join(' ')).toMatch(/Knob rotation/);
   });
 
-  it('menulis hanya rentang byte makro yang berubah', async () => {
+  it('writes only the changed macro byte range', async () => {
     const { s, dev, state } = await session();
     const next = state.macroBuffer!.slice();
     next.set([0x61, 0x62, 0x63, 0x64], 100);
@@ -146,20 +175,20 @@ describe('DeviceSession: makro dan encoder', () => {
     expect(Array.from(dev.macro)).toEqual(Array.from(next));
   });
 
-  it('tidak menulis apa pun bila makro tidak berubah', async () => {
+  it('writes nothing when macros did not change', async () => {
     const { s, dev, state } = await session();
     await s.saveMacroBuffer(state.macroBuffer!.slice());
     expect(dev.macroWrites).toHaveLength(0);
   });
 
-  it('menolak ukuran buffer yang berbeda dan mode baca saja', async () => {
+  it('rejects a different buffer size and read only mode', async () => {
     const a = await session();
     await expect(a.s.saveMacroBuffer(new Uint8Array(10))).rejects.toBeInstanceOf(RangeError);
     const b = await session({ protocol: 11 });
     await expect(b.s.saveMacroBuffer(b.state.macroBuffer!.slice().fill(1, 0, 3))).rejects.toBeInstanceOf(ViaReadOnly);
   });
 
-  it('menulis keycode encoder dan memperbarui salinan lokal', async () => {
+  it('writes an encoder keycode and updates the local copy', async () => {
     const { s, dev, state } = await session();
     await s.setEncoder(2, 0, false, 0x04);
     expect(dev.encoderMap.get('2,0,0')).toBe(0x04);
@@ -169,8 +198,8 @@ describe('DeviceSession: makro dan encoder', () => {
   });
 });
 
-describe('store: putaran knob', () => {
-  it('menulis keycode putaran lalu undo dan redo', async () => {
+describe('store: knob rotation', () => {
+  it('writes a rotation keycode, then undo and redo', async () => {
     const { store, dev } = await connected();
     expect(await store.getState().assignEncoder(0, true, 0xa8)).toEqual({ ok: true });
     expect(dev.encoderMap.get('0,0,1')).toBe(0xa8);
@@ -185,7 +214,7 @@ describe('store: putaran knob', () => {
     expect(dev.encoderMap.get('0,0,1')).toBe(0xa8);
   });
 
-  it('mengurungkan tombol dan putaran bergantian dalam urutan terbalik', async () => {
+  it('undoes key and rotation edits in reverse order', async () => {
     const { store, dev } = await connected();
     store.getState().select([0]);
     await store.getState().assignKeycode(0x05);
@@ -197,21 +226,21 @@ describe('store: putaran knob', () => {
     expect(dev.keycodeAt(0, 0, 0)).toBe(0x29);
   });
 
-  it('meminta konfirmasi untuk keycode berisiko dan menolak tanpa encoder', async () => {
+  it('asks to confirm risky keycodes and rejects a missing encoder', async () => {
     const { store, dev } = await connected();
     expect(await store.getState().assignEncoder(0, true, 0x7e0a)).toMatchObject({ ok: false, reason: 'danger' });
     expect(writes(dev, 0x15)).toBe(0);
 
     const none = await connected({ encoders: false });
-    expect(await none.store.getState().assignEncoder(0, true, 0x04)).toMatchObject({ ok: false, message: expect.stringMatching(/tidak tersedia/) });
+    expect(await none.store.getState().assignEncoder(0, true, 0x04)).toMatchObject({ ok: false, message: expect.stringMatching(/not available/) });
   });
 });
 
-describe('store: makro', () => {
+describe('store: macros', () => {
   const entriesOf = (store: Awaited<ReturnType<typeof connected>>['store']): MacroEntry[] =>
     parseMacroBuffer(store.getState().macroBuffer!, store.getState().macroCount);
 
-  it('menyimpan satu makro yang diubah dan hanya menulis rentang yang berubah', async () => {
+  it('saves one changed macro and writes only the changed range', async () => {
     const { store, dev } = await connected();
     const entries = entriesOf(store);
     const start = serializeEntry(entries[0]!).length + 1 + serializeEntry(entries[1]!).length + 1;
@@ -223,36 +252,36 @@ describe('store: makro', () => {
     expect(entriesOf(store)[2]).toMatchObject({ kind: 'actions', actions: [{ kind: 'text', text: 'baru' }] });
   });
 
-  it('menolak makro yang tidak muat tanpa menulis apa pun', async () => {
+  it('rejects a macro that does not fit without writing anything', async () => {
     const { store, dev } = await connected();
     const entries = entriesOf(store);
     entries[3] = { kind: 'actions', actions: [{ kind: 'text', text: 'x'.repeat(2000) }] };
-    expect(await store.getState().saveMacros(entries)).toMatchObject({ ok: false, message: expect.stringMatching(/penuh/) });
+    expect(await store.getState().saveMacros(entries)).toMatchObject({ ok: false, message: expect.stringMatching(/full/) });
     expect(dev.macroWrites).toHaveLength(0);
   });
 
-  it('menolak jumlah makro yang salah, makro tak valid, dan mode baca saja', async () => {
+  it('rejects a wrong macro count, an invalid macro and read only mode', async () => {
     const { store, dev } = await connected();
     expect(await store.getState().saveMacros([])).toMatchObject({ ok: false });
     const bad = entriesOf(store);
     bad[0] = { kind: 'actions', actions: [{ kind: 'delay', ms: 0 }] };
-    expect(await store.getState().saveMacros(bad)).toMatchObject({ ok: false, message: expect.stringMatching(/jeda/) });
+    expect(await store.getState().saveMacros(bad)).toMatchObject({ ok: false, message: expect.stringMatching(/delay/) });
     expect(dev.macroWrites).toHaveLength(0);
 
     const ro = await connected({ protocol: 11 });
-    expect(await ro.store.getState().saveMacros(entriesOf(ro.store))).toMatchObject({ ok: false, message: expect.stringMatching(/baca saja/) });
+    expect(await ro.store.getState().saveMacros(entriesOf(ro.store))).toMatchObject({ ok: false, message: expect.stringMatching(/read only/) });
   });
 });
 
-describe('store: tester matriks', () => {
-  it('membaca tombol yang sedang ditekan', async () => {
+describe('store: matrix tester', () => {
+  it('reads the keys being held', async () => {
     const { store, dev } = await connected();
     dev.press(2, 3);
     const r = await store.getState().readMatrix();
     expect(r).toEqual({ ok: true, pressed: new Set(['2,3']) });
   });
 
-  it('menandai firmware yang tidak mendukung dan perangkat yang belum tersambung', async () => {
+  it('marks unsupported firmware and a device that is not connected', async () => {
     const { store } = await connected({ matrixState: false });
     expect(await store.getState().readMatrix()).toMatchObject({ ok: false, unsupported: true });
     const idle = makeStore();
@@ -260,7 +289,7 @@ describe('store: tester matriks', () => {
   });
 });
 
-describe('backup dengan makro dan encoder', () => {
+describe('backup with macros and encoder', () => {
   async function exported(): Promise<Backup> {
     const { state } = await session();
     return createBackup(gen75, state, new Date('2026-11-08T00:00:00Z'));
@@ -268,7 +297,7 @@ describe('backup dengan makro dan encoder', () => {
   const parse = (b: unknown, layers = 4) => parseBackup(JSON.stringify(b), gen75, layers);
   const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
-  it('memuat makro heksadesimal tanpa nol di ujung dan keycode encoder', async () => {
+  it('stores macros as hex without trailing zeros, plus encoder keycodes', async () => {
     const b = await exported();
     expect(b.macros?.count).toBe(16);
     expect(b.macros?.bytes).toMatch(/^[0-9a-f]+$/);
@@ -277,7 +306,7 @@ describe('backup dengan makro dan encoder', () => {
     expect(b.encoders?.[0]?.[0]).toEqual(['0x00AA', '0x00A9']);
   });
 
-  it('bolak-balik tanpa perubahan isi dan menerima backup lama tanpa kedua bagian itu', async () => {
+  it('round trips and accepts old backups without either part', async () => {
     const b = await exported();
     const r = parse(b);
     expect(r.ok).toBe(true);
@@ -294,15 +323,15 @@ describe('backup dengan makro dan encoder', () => {
     }
   });
 
-  it('menolak makro dan encoder yang tidak valid', async () => {
+  it('rejects invalid macros and encoder values', async () => {
     const b = await exported();
     const badHex = clone(b);
     badHex.macros = { count: 16, bytes: 'zz' };
-    expect(parse(badHex)).toMatchObject({ ok: false, error: expect.stringMatching(/heksadesimal/) });
+    expect(parse(badHex)).toMatchObject({ ok: false, error: expect.stringMatching(/valid hex/) });
 
     const badCount = clone(b);
     badCount.macros = { count: 0, bytes: '' };
-    expect(parse(badCount)).toMatchObject({ ok: false, error: expect.stringMatching(/makro/) });
+    expect(parse(badCount)).toMatchObject({ ok: false, error: expect.stringMatching(/macro/i) });
 
     const badDims = clone(b);
     badDims.encoders = [[['0x0001', '0x0001'], ['0x0001', '0x0001']]];
@@ -313,7 +342,7 @@ describe('backup dengan makro dan encoder', () => {
     expect(parse(badCode)).toMatchObject({ ok: false, error: expect.stringMatching(/encoder/) });
   });
 
-  it('membedakan isi makro dan encoder pada perbandingan', async () => {
+  it('tells macro and encoder content apart when comparing', async () => {
     const b = await exported();
     const changed = clone(b);
     changed.macros = { count: 16, bytes: `${b.macros!.bytes}41` };
@@ -325,7 +354,7 @@ describe('backup dengan makro dan encoder', () => {
     expect(diffEncoders(null, [[[1, 2]]])).toEqual([]);
   });
 
-  it('memulihkan makro dan encoder lewat store dan memverifikasi hasilnya', async () => {
+  it('restores macros and encoder through the store and verifies the result', async () => {
     const { store, dev } = await connected();
     const b = store.getState().exportBackup()!;
     const edited = clone(b);
@@ -346,12 +375,12 @@ describe('backup dengan makro dan encoder', () => {
     expect(Array.from(store.getState().macroBuffer!)).toEqual(Array.from(dev.macro));
   });
 
-  it('menolak jumlah slot makro yang berbeda dan melewati bagian yang tidak tersedia', async () => {
+  it('rejects a different macro slot count and skips unavailable parts', async () => {
     const { store } = await connected();
     const b = store.getState().exportBackup()!;
     const wrongCount = clone(b);
     wrongCount.macros = { count: 8, bytes: '' };
-    expect(store.getState().prepareRestore(JSON.stringify(wrongCount))).toMatchObject({ ok: false, error: expect.stringMatching(/slot makro/) });
+    expect(store.getState().prepareRestore(JSON.stringify(wrongCount))).toMatchObject({ ok: false, error: expect.stringMatching(/macro slots/) });
 
     const bare = await connected({ macros: false, encoders: false });
     const prep = bare.store.getState().prepareRestore(JSON.stringify(b));
@@ -361,7 +390,7 @@ describe('backup dengan makro dan encoder', () => {
     expect(prep.encoderChanges).toEqual([]);
   });
 
-  it('keymap tetap dibaca benar dari backup yang berisi makro', async () => {
+  it('still reads the keymap correctly from a backup with macros', async () => {
     const b = await exported();
     const r = parse(b);
     if (!r.ok) throw new Error(r.error);

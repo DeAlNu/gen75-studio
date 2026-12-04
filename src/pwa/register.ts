@@ -1,13 +1,13 @@
 import type { PwaStore } from './status';
 
-/** Awalan nama cache; harus sama dengan PREFIX di tools/pwa/sw.template.js. */
+/** Cache name prefix; must match PREFIX in tools/pwa/sw.template.js. */
 export const CACHE_PREFIX = 'gen75-studio-';
 
-/** Jarak minimum antar pemeriksaan otomatis saat tab kembali terlihat. */
+/** Minimum time between automatic checks when the tab becomes visible again. */
 export const RECHECK_MS = 30 * 60 * 1000;
 
 const VERSION_TIMEOUT_MS = 1500;
-/** Pengisian ulang cache mengunduh semua berkas aplikasi, jadi diberi waktu lebih lama. */
+/** Refilling the cache downloads every app file, so it gets more time. */
 const HEAL_TIMEOUT_MS = 20000;
 
 export interface WorkerLike {
@@ -34,7 +34,7 @@ export interface ContainerLike {
 
 export interface PwaEnv {
   store: PwaStore;
-  /** navigator.serviceWorker, atau undefined bila tidak tersedia. */
+  /** navigator.serviceWorker, or undefined when not available. */
   container: ContainerLike | undefined;
   reload(): void;
   now(): number;
@@ -44,8 +44,8 @@ export interface PwaEnv {
 }
 
 /**
- * Mengikuti siklus hidup service worker dan menerjemahkannya ke status aplikasi.
- * Pemasangan pertama berarti "siap offline"; pemasangan saat sudah ada versi aktif berarti "pembaruan menunggu".
+ * Follows the service worker life cycle and turns it into app status. A first install means
+ * "ready offline"; an install while a version is already active means "update waiting".
  */
 export function watchRegistration(reg: RegistrationLike, store: PwaStore): void {
   const set = store.setState;
@@ -71,7 +71,7 @@ export function watchRegistration(reg: RegistrationLike, store: PwaStore): void 
   });
 }
 
-/** Mengirim pesan ke worker dan menunggu satu jawaban lewat saluran pesan; null bila tidak menjawab tepat waktu. */
+/** Sends a message to the worker and waits for one reply over a message channel; null on timeout. */
 function askWorker(worker: WorkerLike, message: unknown, timeoutMs: number): Promise<unknown> {
   return new Promise((resolve) => {
     const channel = new MessageChannel();
@@ -88,13 +88,13 @@ function askWorker(worker: WorkerLike, message: unknown, timeoutMs: number): Pro
   });
 }
 
-/** Menanyakan versi cache kepada worker; null bila tidak menjawab tepat waktu atau jawabannya tidak dikenal. */
+/** Asks the worker for the cache version; null on timeout or an unknown reply. */
 export async function queryVersion(worker: WorkerLike, timeoutMs = VERSION_TIMEOUT_MS): Promise<string | null> {
   const answer = (await askWorker(worker, { type: 'VERSION' }, timeoutMs)) as { version?: unknown } | null;
   return typeof answer?.version === 'string' ? answer.version : null;
 }
 
-/** Meminta worker mengisi ulang cache-nya bila hilang; true bila worker melaporkan berhasil. */
+/** Asks the worker to refill its cache when missing; true when the worker reports success. */
 export async function requestHeal(worker: WorkerLike, timeoutMs = HEAL_TIMEOUT_MS): Promise<boolean> {
   const answer = (await askWorker(worker, { type: 'HEAL' }, timeoutMs)) as { ok?: unknown } | null;
   return answer?.ok === true;
@@ -112,8 +112,8 @@ export function createPwa(env: PwaEnv) {
       store.setState({ offline: 'unsupported' });
       return;
     }
-    // Memuat ulang hanya bila pengguna sendiri yang meminta pembaruan; claim() saat
-    // instalasi pertama juga memicu controllerchange dan tidak boleh memuat ulang halaman.
+    // Reload only when the user asked for the update: claim() during the first install also
+    // fires controllerchange and must not reload the page.
     container.addEventListener('controllerchange', () => {
       if (!switching || reloading) return;
       reloading = true;
@@ -130,7 +130,7 @@ export function createPwa(env: PwaEnv) {
     await refreshVersion();
   }
 
-  /** Meminta versi baru dipakai; halaman dimuat ulang setelah worker baru mengambil alih. */
+  /** Asks to use the new version; the page reloads after the new worker takes over. */
   function applyUpdate(): boolean {
     const waiting = registration?.waiting;
     if (!waiting) return false;
@@ -152,7 +152,7 @@ export function createPwa(env: PwaEnv) {
     }
   }
 
-  /** Dipanggil saat tab kembali terlihat; hanya memeriksa bila pemeriksaan terakhir sudah lama. */
+  /** Called when the tab becomes visible; checks only if the last check was long ago. */
   async function recheckIfStale(): Promise<boolean> {
     const last = store.getState().checkedAt;
     if (last !== null && env.now() - last < RECHECK_MS) return false;
@@ -168,8 +168,8 @@ export function createPwa(env: PwaEnv) {
   }
 
   /**
-   * Registrasi bisa hidup lebih lama dari cache-nya (cache dihapus saat tab lain masih memakai worker,
-   * atau dibuang browser). Status "siap offline" hanya dipertahankan bila cache versi ini memang ada.
+   * A registration can outlive its cache (removed while another tab still used the worker, or
+   * evicted by the browser). "Ready offline" is kept only when this version's cache really exists.
    */
   async function verifyCache(worker: WorkerLike, version: string): Promise<void> {
     if (!env.hasCache) return;
@@ -180,7 +180,7 @@ export function createPwa(env: PwaEnv) {
     store.setState({ offline: ok && (await env.hasCache(name)) ? 'ready' : 'error' });
   }
 
-  /** Mencabut service worker dan menghapus cache berkas aplikasi. Data pengguna (IndexedDB, localStorage) tidak disentuh. */
+  /** Removes the service worker and the app file cache. User data (IndexedDB, localStorage) is not touched. */
   async function removeOfflineData(): Promise<void> {
     if (registration) await registration.unregister();
     const names = (await env.cacheNames?.()) ?? [];

@@ -3,7 +3,7 @@ import type { MacroEntry } from '../core/macros';
 
 export type Tab = 'keymap' | 'lighting' | 'functions' | 'macros' | 'tester' | 'profiles' | 'compare' | 'backup' | 'settings';
 
-/** Sumber perbandingan: 'device', 'profile:<id>', atau 'snapshot:<id>'. Kosong berarti belum dipilih. */
+/** Comparison source: 'device', 'profile:<id>' or 'snapshot:<id>'. Empty means not picked yet. */
 export type CompareSource = string;
 
 export interface PendingAssign {
@@ -18,11 +18,11 @@ export interface EncoderTarget {
 
 interface Ui {
   tab: Tab;
-  /** Keycode yang menunggu klik pada sebuah tombol di kanvas keymap. */
+  /** Keycode waiting for a click on a key of the keymap canvas. */
   pending: PendingAssign | null;
-  /** Putaran knob yang sedang dipilih sebagai tujuan keycode dari palet. */
+  /** Knob rotation selected as the target for a keycode from the palette. */
   encoderTarget: EncoderTarget | null;
-  /** Perubahan makro yang belum disimpan ke keyboard, per nomor slot. */
+  /** Macro changes not yet saved to the keyboard, by slot number. */
   macroDrafts: Record<number, MacroEntry>;
   compareA: CompareSource;
   compareB: CompareSource;

@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import { encoderCount } from './definition/layout';
 import { controlsOf, valueByteLength } from './definition/menus';
 import type { DeviceDefinition, MenuControl } from './definition/types';
@@ -15,17 +16,17 @@ export interface DeviceState {
   layerCount: number;
   keymap: Uint16Array[];
   lighting: LightingValues | null;
-  /** Jumlah slot makro; 0 bila makro tidak tersedia. */
+  /** Number of macro slots; 0 when macros are not available. */
   macroCount: number;
   macroBuffer: Uint8Array | null;
-  /** [layer][indeks encoder][0 = berlawanan jarum jam, 1 = searah]; null bila tidak tersedia. */
+  /** [layer][encoder index][0 = counterclockwise, 1 = clockwise]; null when not available. */
   encoders: number[][][] | null;
   writable: boolean;
   warnings: string[];
   customBase: number;
 }
 
-/** Penulisan hanya dibuka untuk protokol 12 ke atas: penomoran keycode lama berbeda. */
+/** Writing is only enabled for protocol 12 and newer: older keycode numbering differs. */
 export const MIN_WRITE_PROTOCOL = 12;
 export const MAX_LAYERS = 8;
 export const MAX_MACRO_BUFFER = 4096;
@@ -35,21 +36,21 @@ const isByte = (n: unknown): n is number => typeof n === 'number' && Number.isIn
 export function encodeValue(control: MenuControl, value: LightingValue): number[] {
   switch (control.kind) {
     case 'color': {
-      if (!Array.isArray(value) || value.length !== 2 || !value.every(isByte)) throw new RangeError('warna harus [hue, sat] 0-255');
+      if (!Array.isArray(value) || value.length !== 2 || !value.every(isByte)) throw new RangeError(tr('color must be [hue, sat] 0-255', 'warna harus [hue, sat] 0-255'));
       return [value[0] as number, value[1] as number];
     }
     case 'range': {
       if (typeof value !== 'number' || !Number.isInteger(value) || value < control.min || value > control.max) {
-        throw new RangeError(`nilai di luar rentang ${control.min}-${control.max}`);
+        throw new RangeError(tr(`value outside ${control.min}-${control.max}`, `nilai di luar rentang ${control.min}-${control.max}`));
       }
       return valueByteLength(control) === 2 ? [value >> 8, value & 0xff] : [value];
     }
     case 'dropdown': {
-      if (typeof value !== 'number' || !control.options.some((o) => o.value === value)) throw new RangeError('pilihan tidak ada di daftar');
+      if (typeof value !== 'number' || !control.options.some((o) => o.value === value)) throw new RangeError(tr('choice is not in the list', 'pilihan tidak ada di daftar'));
       return [value];
     }
     case 'toggle': {
-      if (value !== 0 && value !== 1) throw new RangeError('toggle harus 0 atau 1');
+      if (value !== 0 && value !== 1) throw new RangeError(tr('toggle must be 0 or 1', 'toggle harus 0 atau 1'));
       return [value];
     }
   }
@@ -80,12 +81,12 @@ export class DeviceSession {
 
   private control(id: string): MenuControl {
     const c = this.controls.find((x) => x.ref.id === id);
-    if (!c) throw new Error(`nilai lighting tidak dikenal: ${id}`);
+    if (!c) throw new Error(tr(`unknown lighting value: ${id}`, `nilai lighting tidak dikenal: ${id}`));
     return c;
   }
 
   private requireState(): DeviceState {
-    if (!this.state) throw new Error('sesi belum dibuka');
+    if (!this.state) throw new Error(tr('the session is not open yet', 'sesi belum dibuka'));
     return this.state;
   }
 
@@ -95,13 +96,18 @@ export class DeviceSession {
 
     const protocolVersion = await this.client.getProtocolVersion();
     if (protocolVersion < MIN_WRITE_PROTOCOL) {
-      warnings.push(`Protokol VIA ${protocolVersion}: aplikasi hanya menulis ke protokol ${MIN_WRITE_PROTOCOL} ke atas, jadi perangkat dibuka dalam mode baca saja.`);
+      warnings.push(
+        tr(
+          `VIA protocol ${protocolVersion}: the app only writes to protocol ${MIN_WRITE_PROTOCOL} and newer, so the device is opened read only.`,
+          `Protokol VIA ${protocolVersion}: aplikasi hanya menulis ke protokol ${MIN_WRITE_PROTOCOL} ke atas, jadi perangkat dibuka dalam mode baca saja.`,
+        ),
+      );
     }
 
     const layerCount = await this.client.getLayerCount();
     let keymap: Uint16Array[] = [];
     if (layerCount < 1 || layerCount > MAX_LAYERS) {
-      warnings.push(`Jumlah layer tidak wajar (${layerCount}), keymap tidak dibaca.`);
+      warnings.push(tr(`Implausible layer count (${layerCount}), the keymap was not read.`, `Jumlah layer tidak wajar (${layerCount}), keymap tidak dibaca.`));
     } else {
       keymap = await this.client.readKeymap(layerCount, rows, cols);
     }
@@ -139,7 +145,7 @@ export class DeviceSession {
     } catch (err) {
       if (err instanceof ViaDisconnected) throw err;
       const detail = err instanceof ViaError ? err.message : String(err);
-      warnings.push(`Lighting tidak tersedia: ${detail}.`);
+      warnings.push(tr(`Lighting is not available: ${detail}.`, `Lighting tidak tersedia: ${detail}.`));
       return null;
     }
   }
@@ -149,14 +155,14 @@ export class DeviceSession {
       const count = await this.client.getMacroCount();
       const size = await this.client.getMacroBufferSize();
       if (count < 1 || size < 1 || size > MAX_MACRO_BUFFER) {
-        warnings.push(`Makro tidak dibaca: jumlah ${count}, ukuran buffer ${size} byte tidak wajar.`);
+        warnings.push(tr(`Macros not read: count ${count} or buffer size ${size} bytes is implausible.`, `Makro tidak dibaca: jumlah ${count}, ukuran buffer ${size} byte tidak wajar.`));
         return null;
       }
       return { count, buffer: await this.client.readMacroBuffer(size) };
     } catch (err) {
       if (err instanceof ViaDisconnected) throw err;
       const detail = err instanceof ViaError ? err.message : String(err);
-      warnings.push(`Makro tidak tersedia: ${detail}.`);
+      warnings.push(tr(`Macros are not available: ${detail}.`, `Makro tidak tersedia: ${detail}.`));
       return null;
     }
   }
@@ -176,12 +182,12 @@ export class DeviceSession {
     } catch (err) {
       if (err instanceof ViaDisconnected) throw err;
       const detail = err instanceof ViaError ? err.message : String(err);
-      warnings.push(`Putaran knob tidak bisa dibaca: ${detail}.`);
+      warnings.push(tr(`Knob rotation could not be read: ${detail}.`, `Putaran knob tidak bisa dibaca: ${detail}.`));
       return null;
     }
   }
 
-  /** Membaca ulang keymap, makro, dan encoder dari perangkat setelah penulisan gagal atau pemulihan. */
+  /** Reads keymap, macros and encoders again after a failed write or a restore. */
   async refresh(): Promise<DeviceState> {
     const s = this.requireState();
     const { rows, cols } = this.def.matrix;
@@ -202,8 +208,8 @@ export class DeviceSession {
   async setKeycode(layer: number, keyIndex: number, code: number): Promise<void> {
     const s = this.requireState();
     const key = this.def.keys[keyIndex];
-    if (!key) throw new RangeError(`tombol ${keyIndex} tidak ada`);
-    if (layer < 0 || layer >= s.layerCount) throw new RangeError(`layer ${layer} tidak ada`);
+    if (!key) throw new RangeError(tr(`key ${keyIndex} does not exist`, `tombol ${keyIndex} tidak ada`));
+    if (layer < 0 || layer >= s.layerCount) throw new RangeError(tr(`layer ${layer} does not exist`, `layer ${layer} tidak ada`));
     await this.client.writeKeycode(layer, key.row, key.col, code);
     const words = s.keymap[layer];
     if (words) words[key.row * this.def.matrix.cols + key.col] = code;
@@ -211,20 +217,20 @@ export class DeviceSession {
 
   async setEncoder(layer: number, index: number, clockwise: boolean, code: number): Promise<void> {
     const s = this.requireState();
-    if (!s.encoders) throw new Error('putaran knob tidak tersedia pada perangkat ini');
-    if (layer < 0 || layer >= s.layerCount) throw new RangeError(`layer ${layer} tidak ada`);
-    if (index < 0 || index >= this.encoders) throw new RangeError(`encoder ${index} tidak ada`);
+    if (!s.encoders) throw new Error(tr('knob rotation is not available on this device', 'putaran knob tidak tersedia pada perangkat ini'));
+    if (layer < 0 || layer >= s.layerCount) throw new RangeError(tr(`layer ${layer} does not exist`, `layer ${layer} tidak ada`));
+    if (index < 0 || index >= this.encoders) throw new RangeError(tr(`encoder ${index} does not exist`, `encoder ${index} tidak ada`));
     await this.client.writeEncoder(layer, index, clockwise, code);
     const slot = s.encoders[layer]?.[index];
     if (slot) slot[clockwise ? 1 : 0] = code;
   }
 
-  /** Menulis hanya rentang byte yang berubah, lalu membaca seluruh buffer untuk memastikan hasilnya sama. */
+  /** Writes only the changed byte range, then reads the whole buffer back to compare. */
   async saveMacroBuffer(next: Uint8Array): Promise<void> {
     const s = this.requireState();
     const cur = s.macroBuffer;
-    if (!cur) throw new Error('makro tidak tersedia pada perangkat ini');
-    if (next.length !== cur.length) throw new RangeError('ukuran buffer makro berbeda');
+    if (!cur) throw new Error(tr('macros are not available on this device', 'makro tidak tersedia pada perangkat ini'));
+    if (next.length !== cur.length) throw new RangeError(tr('the macro buffer size differs', 'ukuran buffer makro berbeda'));
     let first = -1;
     let last = -1;
     for (let i = 0; i < cur.length; i += 1) {
@@ -237,7 +243,7 @@ export class DeviceSession {
     await this.client.writeMacroBuffer(first, next.subarray(first, last + 1));
     const back = await this.client.readMacroBuffer(cur.length);
     s.macroBuffer = back;
-    if (!sameBytes(back, next)) throw new ViaVerify('verifikasi makro gagal: isi yang terbaca berbeda dari yang ditulis');
+    if (!sameBytes(back, next)) throw new ViaVerify(tr('macro verification failed: what was read back differs from what was written', 'verifikasi makro gagal: isi yang terbaca berbeda dari yang ditulis'));
   }
 
   async setLighting(id: string, value: LightingValue): Promise<void> {
@@ -247,7 +253,7 @@ export class DeviceSession {
     if (s.lighting) s.lighting[id] = value;
   }
 
-  /** Menyimpan lighting ke EEPROM perangkat lalu membaca ulang nilai sebenarnya. */
+  /** Saves lighting to the device EEPROM, then reads the real values back. */
   async commitLighting(): Promise<LightingValues> {
     const s = this.requireState();
     for (const channel of new Set(this.controls.map((c) => c.ref.channel))) {

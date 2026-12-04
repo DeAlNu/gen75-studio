@@ -1,6 +1,6 @@
 /**
- * Pemetaan KeyboardEvent.code ke keycode HID dasar (sama dengan keycode QMK 0x00-0xFF).
- * Dipakai perekam makro dan tester cadangan yang membaca event browser.
+ * Maps KeyboardEvent.code to basic HID keycodes (the same as QMK keycodes 0x00-0xFF).
+ * Used by the macro recorder and the fallback tester that reads browser events.
  */
 
 const entries: [string, number][] = [];

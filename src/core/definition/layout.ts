@@ -1,16 +1,16 @@
 import type { DeviceDefinition, LayoutOption, PhysicalKey } from './types';
 
-/** Jumlah encoder yang dideklarasikan definisi (indeks terbesar + 1). */
+/** Number of encoders the definition declares (highest index + 1). */
 export function encoderCount(def: DeviceDefinition): number {
   return Math.max(-1, ...def.keys.map((k) => k.encoder ?? -1)) + 1;
 }
 
-/** Pilihan awal tiap opsi layout: selalu pilihan 0. */
+/** Initial choice of every layout option: always choice 0. */
 export function defaultChoices(def: DeviceDefinition): number[] {
   return def.layoutOptions.map(() => 0);
 }
 
-/** Pilihan yang benar-benar punya tombol. Pilihan tanpa tombol akan membuat tombol hilang dari kanvas. */
+/** Choices that really have keys. A choice without keys would make keys vanish from the canvas. */
 export function selectableChoices(def: DeviceDefinition, group: number): number[] {
   const set = new Set<number>();
   for (const k of def.keys) {
@@ -19,7 +19,7 @@ export function selectableChoices(def: DeviceDefinition, group: number): number[
   return [...set].sort((a, b) => a - b);
 }
 
-/** Opsi layout yang masuk akal ditampilkan: punya lebih dari satu pilihan bertombol. */
+/** Layout options worth showing: more than one choice with keys. */
 export function adjustableOptions(def: DeviceDefinition): LayoutOption[] {
   return def.layoutOptions.filter((o) => selectableChoices(def, o.group).length > 1);
 }

@@ -1,15 +1,17 @@
 # Rancangan Software App: ElecFox Gen 75
 
+[English](DESIGN.md)
+
 **Nama kerja:** Gen75 Studio (sengaja tidak memakai kata "ElecFox" agar tidak tampak sebagai produk resmi pabrikan)
-**Status:** draf v0.1 · 2026-11-07
+**Status:** draf v0.2, pertama ditulis 2026-11-07
 **Dasar rancangan:** berkas proyek (`GEN 75.JSON`, `gen75.bin`), dokumentasi VIA di caniusevia.com, dan spesifikasi QMK/VIA yang diketahui.
-**Prototipe UI:** [`prototype/index.html`](prototype/index.html) (buka langsung di Chrome/Edge; tidak terhubung ke keyboard).
+**Prototipe UI:** [`prototype/index.html`](prototype/index.html) (mockup statis awal; tidak terhubung ke keyboard).
 
 Tingkat keyakinan setiap klaim:
 
 | Tanda | Arti |
 |---|---|
-| [V] | Terverifikasi langsung dari berkas proyek |
+| [V] | Terverifikasi langsung dari berkas proyek atau lewat pengujian |
 | [D] | Dari dokumentasi VIA/QMK atau pengetahuan umum; belum dicek pada perangkat |
 | [A] | Asumsi atau dugaan; harus diuji pada perangkat sebelum dijadikan fitur |
 
@@ -17,12 +19,12 @@ Tingkat keyakinan setiap klaim:
 
 ## 0. Ringkasan keputusan
 
-1. **Bentuk app: web app (PWA) berbasis WebHID**, mirip usevia.app tetapi khusus Gen 75. Definisi papan sudah tertanam, jadi pengguna tidak perlu memuat JSON manual atau menyalakan tab Design.
-2. **Protokol: tetap memakai protokol VIA di atas Raw HID.** Firmware sudah memilikinya [V] (usage page `0xFF60`, usage `0x61`, report 32 byte). Fase awal tidak membutuhkan perubahan firmware.
-3. **Nilai tambah dibanding VIA:** pemetaan cepat fungsi khas Gen 75 (2.4G/BLE1-3/USB, Win-lock, NKRO, dll.), backup/restore dan profil, editor makro yang lebih nyaman, tester dengan heatmap, validasi lebih ketat sebelum menulis, antarmuka Bahasa Indonesia.
-4. **Batasan yang harus diterima:** konfigurasi hampir pasti **hanya lewat kabel USB** [A], dan **membaca baterai/mode aktif tidak ada di protokol VIA standar**. Dua hal ini baru jelas setelah Fase 0.
-5. **Flashing firmware tidak masuk MVP.** Bootloader belum teridentifikasi dan risiko merusak papan tinggi.
-6. **Urutan kerja:** Fase 0 probe perangkat read-only (3-5 hari kerja) → Fase 1 MVP (keymap, lighting, backup) → Fase 2 (makro, tester, panel perangkat) → Fase 3 (profil, desktop/flashing bila memungkinkan).
+1. **Bentuk app: web app (PWA) berbasis WebHID**, mirip usevia.app tetapi khusus Gen 75, ditambah versi desktop Windows dengan antarmuka yang sama (13.3). Definisi papan sudah tertanam, jadi tidak perlu memuat JSON manual atau menyalakan tab Design.
+2. **Protokol: tetap memakai protokol VIA di atas Raw HID.** Firmware sudah memilikinya [V] (usage page `0xFF60`, usage `0x61`, report 32 byte). Tidak perlu perubahan firmware.
+3. **Nilai tambah dibanding VIA:** pemetaan cepat fungsi khas Gen 75 (2.4G/BLE1-3/USB, Win-lock, NKRO, dll.), backup, restore, dan profil, editor makro yang lebih nyaman, tester dengan heatmap, mode Mudah dengan tema, susunan siap pakai, dan template makro (kontrol manual ada di Advanced, 7.5), validasi lebih ketat sebelum menulis, serta antarmuka Inggris dengan pilihan Indonesia.
+4. **Batasan yang harus diterima:** konfigurasi hampir pasti **hanya lewat kabel USB** [A], dan **membaca baterai atau mode aktif tidak ada di protokol VIA standar**.
+5. **Tidak ada flashing firmware.** Bootloader belum teridentifikasi dan risiko merusak papan tinggi (13.1).
+6. **Urutan kerja:** Fase 0 probe perangkat read-only, Fase 1 MVP (keymap, lighting, backup), Fase 2 (makro, tester, panel perangkat), Fase 3 (profil, keputusan desktop dan flashing), Fase 4 (kemudahan pakai).
 
 ---
 
@@ -31,7 +33,7 @@ Tingkat keyakinan setiap klaim:
 | Item | Nilai | Sumber |
 |---|---|---|
 | Nama di definisi | `GEN 75` | [V] JSON |
-| USB VID:PID | `0x36B0 : 0x3077` | [V] JSON dan [V] device descriptor di `gen75.bin` (offset 73.274) |
+| USB VID:PID | `0x36B0 : 0x3077` | [V] JSON, [V] device descriptor di `gen75.bin` (offset 73.274), [V] dilaporkan Windows saat keyboard terpasang |
 | Matriks | 6 baris × 16 kolom = 96 slot; **83 posisi dipakai** (82 tombol + tombol tekan knob), 13 slot kosong | [V] JSON |
 | Layout fisik | 75% ANSI; baris F + knob kanan atas; kolom kanan Del/PgUp/PgDn/Home/End; panah terpisah | [V] JSON |
 | Lighting | RGB matrix QMK (channel 3), **45 efek** (+ opsi `none`; total 46 entri), brightness **0-160**, speed 0-255, color picker | [V] JSON |
@@ -39,9 +41,10 @@ Tingkat keyakinan setiap klaim:
 | Berkas firmware | `gen75.bin`, 76.304 byte, tabel vektor ARM Cortex-M di offset 0, **tidak terenkripsi** (entropi 6,8 bit/byte, normal untuk kode biasa) | [V] bin |
 | USB device descriptor | USB 2.0, EP0 64 B, bcdDevice 0.02, 1 konfigurasi | [V] bin |
 | String USB | Manufacturer `RDMCTMZT`, Product `Gaming keyboard` (bukan "GEN 75") | [V] bin |
-| Antarmuka HID | Keyboard (boot), **Raw HID `0xFF60/0x61`, in/out masing-masing 32 B, tanpa Report ID**, Mouse, dan Keyboard kedua (kemungkinan jalur NKRO) | [V] bin |
-| Jumlah layer, slot makro, ukuran buffer makro, dukungan encoder | belum diketahui, dibaca saat runtime (default VIA/QMK: 4 layer) | [A] |
+| Antarmuka HID | Keyboard (boot), **Raw HID `0xFF60/0x61`, in/out masing-masing 32 B, tanpa Report ID**, Mouse, dan Keyboard kedua (kemungkinan jalur NKRO) | [V] bin; antarmuka Raw HID muncul sebagai `MI_01` di Windows [V] |
+| Jumlah layer, slot makro, buffer makro, putaran knob | 4 layer, 16 slot makro, 322 byte, putaran terbaca dan berbeda per layer | [V] dibaca dari keyboard asli |
 | Bootloader | tidak teridentifikasi (tidak ada string QMK/DFU/bootloader di image) | [A] |
+| Versi protokol VIA | 12, penulisan dibuka, tanpa peringatan saat membaca | [V] dilaporkan keyboard asli |
 
 Catatan: pencarian web tidak menemukan halaman produk publik "ElecFox Gen 75" (yang terdekat: ELECFOX INKY75). Karena itu spesifikasi di atas dibangun dari berkas proyek, bukan dari brosur pabrikan.
 
@@ -74,7 +77,7 @@ Catatan: pencarian web tidak menemukan halaman produk publik "ElecFox Gen 75" (y
 - G2. Kendali lighting penuh sesuai definisi (45 efek, brightness, speed, warna).
 - G3. Akses mudah ke 11 keycode khas Gen 75.
 - G4. Backup/restore dan profil yang bisa dibagikan.
-- G5. Tanpa instalasi; jalan di Chrome/Edge; tetap bisa dibuka offline (PWA).
+- G5. Tanpa instalasi di browser dan tetap bisa dibuka offline (PWA); satu berkas `.exe` bagi yang lebih suka aplikasi.
 - G6. **Tidak pernah merusak keyboard**: kebijakan penulisan ketat (bagian 11).
 
 **Non-tujuan v1**
@@ -116,10 +119,11 @@ Peluang untuk Gen 75 (tidak berarti VIA pasti tidak punya; beberapa perlu dicek)
 | Opsi | Akses HID | Flashing firmware | Instalasi/update | Usaha | Catatan |
 |---|---|---|---|---|---|
 | **Web PWA (WebHID)** ← rekomendasi | Raw HID ya | tidak | tanpa instalasi, update instan | rendah | hanya Chrome/Edge/Opera [D]; butuh HTTPS atau localhost; `requestDevice` harus dipicu klik |
-| Desktop (Tauri/Electron) | penuh | mungkin | installer + auto-update | sedang | baru berguna bila flashing dibutuhkan |
-| Native (C#/WinUI) | penuh | mungkin | installer | tinggi | hanya Windows |
+| **Desktop (Tauri)** | native | mungkin | satu `.exe`, pembaruan manual | sedang | antarmuka dan inti sama, hanya transport HID berbeda (13.3) |
+| Desktop (Electron) | penuh | mungkin | installer | sedang | unduhan jauh lebih besar |
+| Native (C#/WinUI) | penuh | mungkin | installer | tinggi | hanya Windows, antarmuka dan tes harus ditulis ulang |
 
-**Rekomendasi:** web PWA dulu; bungkus dengan Tauri **hanya bila** Fase 0 menunjukkan jalur flashing yang aman. Seluruh logika (`core/`) ditulis tanpa ketergantungan pada browser agar bisa dipakai ulang.
+Rencana awal hanya web, dengan Tauri **hanya bila** Fase 0 menemukan jalur flashing yang aman. Pemilik meminta versi desktop pada 2026-12-04, jadi sekarang keduanya dipelihara. Seluruh logika (`core/`) ditulis tanpa ketergantungan pada browser, sehingga versi desktop murah dibuat.
 
 ---
 
@@ -142,8 +146,10 @@ Peluang untuk Gen 75 (tidak berarti VIA pasti tidak punya; beberapa perlu dicek)
 | F13 | Profil bernama, tukar cepat, ekspor/impor | Should | 3 |
 | F14 | Pemetaan putaran knob (bila firmware mendukung) | Should | 2 |
 | F19 | Impor/ekspor kompatibel format simpan/muat VIA | Should | 2 |
+| F20 | Mode Mudah (default) dan mode Advanced | Must | 4 |
+| F21 | Tema lampu, warna, susunan tombol, dan template makro siap pakai | Must | 4 |
 | F15 | Indikator baterai dan mode aktif | Could | bergantung firmware |
-| F16 | Tema, i18n ID/EN, label Mac | Could | 2 |
+| F16 | Tema, bahasa Inggris dan Indonesia, label Mac | Could | 2 |
 | F18 | Diff antar keymap/profil | Could | 3 |
 | F17 | Flashing firmware | Won't (v1) | 3 bila memungkinkan |
 
@@ -153,25 +159,25 @@ Peluang untuk Gen 75 (tidak berarti VIA pasti tidak punya; beberapa perlu dicek)
 
 ### 7.1 Navigasi
 
-Sidebar: **Keymap · Lighting · Fungsi Gen 75 · Makro · Tester · Profil · Bandingkan · Backup · Setelan**. Profil, Bandingkan, dan Setelan tetap bisa dibuka tanpa keyboard.
-Bilah atas: status koneksi (nama, VID:PID, versi protokol), Undo/Redo, profil aktif.
+Sidebar: **Keymap, Lighting, Fungsi Gen 75, Makro, Tester, Profil, Bandingkan, Backup, Setelan**. Profil, Bandingkan, dan Setelan tetap bisa dibuka tanpa keyboard; Bandingkan hanya tampil di mode Advanced.
+Bilah atas: status koneksi (nama, versi protokol), tombol Mudah dan Advanced, pilihan profil, Undo dan Redo.
 
 ```
 ┌────────────────────────────────────────────────────────────────────────────┐
-│ ● GEN 75 · USB · 36B0:3077 · protokol N        [↶][↷]   Profil: Harian ▾  │
+│ Gen75 Studio  ● GEN 75 · protokol N  [Mudah|Advanced]  Profil ▾  [↶][↷]    │
 ├─────────┬──────────────────────────────────────────────────────────────────┤
-│ Keymap  │ Layer: [0] [1] [2] [3]        [ ] Label Mac  [ ] Koordinat      │
+│ Keymap  │ Layer: [0] [1] [2] [3]                                           │
 │ Lighting│ ┌──────────────────────────────────────────────────────────────┐ │
 │ Fungsi  │ │ Esc F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12   Del   (●)       │ │
-│ Makro   │ │ `  1  2  3  4  5  6  7  8  9  0  -  =  ⌫⌫    PgUp           │ │
+│ Makro   │ │ `  1  2  3  4  5  6  7  8  9  0  -  =  ⌫⌫    PgUp            │ │
 │ Tester  │ │ Tab Q  W  E  R  T  Y  U  I  O  P  [  ]  \     PgDn           │ │
-│ Backup  │ │ Caps A  S  D  F  G  H  J  K  L  ;  '  Enter    Home         │ │
-│ Setelan │ │ Shift Z  X  C  V  B  N  M  ,  .  /  Shift ↑    End          │ │
+│ Backup  │ │ Caps A  S  D  F  G  H  J  K  L  ;  '  Enter    Home          │ │
+│ Setelan │ │ Shift Z  X  C  V  B  N  M  ,  .  /  Shift ↑    End           │ │
 │         │ │ Ctrl Win Alt   Space   Alt Fn Ctrl      ←  ↓  →              │ │
 │         │ └──────────────────────────────────────────────────────────────┘ │
 │         │ Terpilih: matriks 0,13 · keycode KC_BSPC                         │
 │         │ ┌ Dasar │ Layer │ Media │ Gen 75 │ Lampu │ Makro ┐  cari         │
-│         │ │ [A][B][C][D] ...                                              │
+│         │ │ [A][B][C][D] ...                                               │
 └─────────┴──────────────────────────────────────────────────────────────────┘
 ```
 
@@ -189,13 +195,13 @@ Tidak memakai mode "staging + Terapkan": kerumitan diff tidak sebanding karena s
 | Layar | Isi utama | Keadaan khusus |
 |---|---|---|
 | **Sambungkan** | Penjelasan singkat, tombol "Sambungkan keyboard" (gestur klik wajib), daftar syarat (kabel USB, Chrome/Edge) | browser tidak mendukung WebHID; izin ditolak; perangkat tidak ditemukan; mode nirkabel terdeteksi (tidak ada Raw HID) |
-| **Keymap** | Kanvas layout, tab layer, palet keycode, panel detail tombol, multi-pilih (Shift/seret) | layer baru kosong; keycode tak dikenal ditampilkan sebagai hex; tombol knob ditandai khusus |
-| **Lighting** | Menu dibangun otomatis dari `menus` definisi: Brightness, Effect (45 + none), Speed, Color; pratinjau kanvas | `showIf` menyembunyikan Speed/Color sesuai efek; slider dibatasi 0-160 |
+| **Keymap** | Kanvas layout, tab layer, palet keycode, panel detail tombol, multi-pilih (Shift atau Ctrl + klik), putaran knob, susunan siap pakai | layer kosong; keycode tak dikenal ditampilkan sebagai hex; tombol knob ditandai khusus |
+| **Lighting** | Pratinjau, tema, pemilih warna, lalu kecerahan, kecepatan, dan efek bernama (Mudah) atau menu dari definisi (Advanced) | `showIf` menyembunyikan Speed atau Color sesuai efek; slider dibatasi 0-160 |
 | **Fungsi Gen 75** | 11 keycode dikelompokkan (Mode koneksi, Fungsi, Berbahaya), tombol "Pasang ke tombol...", kartu status (baterai/mode: "butuh dukungan firmware") | `U_EE_CLR` diberi peringatan merah dan konfirmasi |
-| **Makro** | Slot makro, editor aksi (tap/down/up/jeda/teks), perekam, indikator memori | memori penuh; makro tanpa aksi; delay tak didukung firmware |
+| **Makro** | Slot, template, perekam, daftar aksi, indikator memori, pasang ke tombol; editor aksi ada di Advanced | memori penuh; makro kosong; karakter yang tidak bisa diketik makro |
 | **Tester** | Heatmap kanvas dari `switch_matrix_state`, penghitung tombol teruji, reset | firmware tak mendukung matrix state → fallback ke event keyboard browser (Fn dan knob tidak terdeteksi) |
 | **Backup** | Unduh/muat backup, daftar snapshot, pulihkan | berkas tidak cocok VID/PID/matriks → ditolak dengan alasan jelas |
-| **Setelan** | Tema, bahasa, label Mac, tampilkan koordinat matriks, "Mode pengembang" (hex, log HID) | - |
+| **Setelan** | Tingkat tampilan, bahasa, tema, label Mac; koordinat matriks dan mode pengembang di Advanced | kartu offline hanya di versi web |
 
 ### 7.4 Prinsip UX
 
@@ -203,7 +209,25 @@ Tidak memakai mode "staging + Terapkan": kerumitan diff tidak sebanding karena s
 - Setiap aksi berisiko memakai kata kerja spesifik ("Hapus semua pengaturan keyboard"), bukan "OK".
 - Pesan galat menjelaskan **apa yang terjadi, dampaknya, dan langkah berikutnya**.
 - Navigasi penuh dengan keyboard; fokus terlihat; kontras minimal WCAG AA; hormati `prefers-reduced-motion`.
-- Lebar minimum 1024 px untuk editor; di bawah itu tampilkan mode baca/uji tanpa penyuntingan.
+- Tidak ada geser horizontal sampai lebar 375 px.
+
+### 7.5 Mudah dan Advanced
+
+Aplikasi mulai dalam mode Mudah dan mengingat pilihan. Mudah menawarkan pilihan siap pakai dengan nama sederhana. Advanced menambah kontrol manual dan nilai mentah.
+
+| Bagian | Di kedua mode | Mudah | Advanced |
+|---|---|---|---|
+| Keymap | kanvas, putaran knob, susunan siap pakai | kategori palet sederhana, tanpa kolom keycode bebas | palet lengkap, kolom keycode bebas, posisi matriks, koordinat dan nilai hex bila diinginkan |
+| Lighting | pratinjau, tema, petak warna dan penggeser | kecerahan dan kecepatan dalam persen, efek dengan nama | kontrol dari definisi, kode hex, hue dan saturation |
+| Makro | template, perekam, simpan, pasang ke tombol | daftar aksi yang mudah dibaca | editor tiap aksi |
+| Bagian aplikasi | | Bandingkan disembunyikan | Bandingkan ditampilkan |
+
+Aturan pilihan siap pakai:
+
+- Tema hanya ditawarkan bila definisi punya semua efek dan nilai yang ditulisnya.
+- Susunan siap pakai menunjuk tombol lewat posisi matriks, menampilkan perubahan sebelum menulis, memberi peringatan bila layer tujuan butuh tombol layer, dan menjadi satu langkah undo.
+- Template makro menghasilkan aksi yang sama dengan editor, jadi melewati pemeriksaan dan batas memori yang sama.
+- Pintasan dan template mengandaikan Windows dan tata letak US.
 
 ---
 
@@ -218,9 +242,11 @@ flowchart TB
   ST --> SV["Services: Keymap · Lighting · Macro · Backup · Profile"]
   SV --> VC["ViaClient: encode/decode, antrean 1 perintah, timeout + retry"]
   VC --> TR{Transport}
-  TR -->|produksi| WH[WebHidTransport]
-  TR -->|tes| MK["MockTransport (simulator)"]
+  TR -->|browser| WH[WebHidTransport]
+  TR -->|desktop| NT["NativeTransport + hidapi (Rust)"]
+  TR -->|tes| MK["MockViaDevice (simulator)"]
   WH --> DEV[("Gen 75 · Raw HID 0xFF60/0x61 · 32 B")]
+  NT --> DEV
   DEF["Definisi gen75.json + parser KLE + menus/showIf"] --> ST
   KC["Katalog keycode + codec 16-bit"] --> ST
   SV --> DB[("IndexedDB: snapshot, profil")]
@@ -228,16 +254,17 @@ flowchart TB
 
 ### 8.1 Tumpukan teknologi
 
-| Lapisan | Rencana | Dipakai di Fase 1 |
+| Lapisan | Rencana | Yang dipakai |
 |---|---|---|
 | Bahasa | TypeScript (strict) | sama; protokol biner rawan salah, tipe membantu |
 | Build | Vite + `vite-plugin-pwa` | Vite dengan plugin kecil sendiri (`tools/pwa/`) untuk service worker, tanpa `vite-plugin-pwa`; alasannya di 13.2 |
 | UI | React 18, Tailwind CSS, Radix UI | React 18 dengan CSS biasa dan elemen HTML bawaan (`dialog`, `fieldset`); cukup untuk skala ini |
 | State | Zustand | sama (`zustand/vanilla` agar store bisa diuji tanpa DOM) |
-| Validasi | zod | validasi manual di `backup.ts` dan `definition/`, dengan pesan galat berbahasa Indonesia |
+| Validasi | zod | validasi manual di `backup.ts` dan `definition/` |
 | Penyimpanan | `idb` (IndexedDB) | IndexedDB langsung; jatuh ke memori bila tidak tersedia |
-| Uji | Vitest, Playwright | Vitest untuk inti dan store, dengan perangkat simulasi; E2E Playwright belum |
-| i18n | i18next | belum; teks masih Bahasa Indonesia saja |
+| Uji | Vitest, Playwright | Vitest untuk inti dan store dengan perangkat simulasi, `cargo test` untuk sisi Rust; Playwright belum |
+| i18n | i18next | pembantu kecil `tr(en, id)` (`src/i18n.ts`); bahasa Inggris default |
+| Desktop | Tauri | Tauri 2 dengan `hidapi` (13.3) |
 
 ### 8.2 Struktur repositori
 
@@ -247,15 +274,18 @@ gen75-studio/
 │  ├─ app/            # App, tema, setelan, dialog konfirmasi, CSS
 │  ├─ components/     # kanvas keyboard, layar sambung, pilihan profil, banner pembaruan
 │  ├─ features/       # keymap, lighting, fungsi, makro, tester, profil (+ bandingkan), backup, settings
+│  ├─ platform/       # browser atau desktop: cara menemukan keyboard
 │  ├─ pwa/            # status offline, siklus hidup service worker, tawaran pemasangan
 │  ├─ state/          # store aplikasi (zustand), instance produksi
 │  └─ core/
-│     ├─ transport/   # WebHID, perangkat simulasi
+│     ├─ transport/   # WebHID, jembatan native, perangkat simulasi
 │     ├─ via/         # ViaClient, perintah, galat
 │     ├─ definition/  # parser KLE, menu v3, showIf, opsi layout (membaca GEN 75.JSON)
 │     ├─ keycodes/    # katalog dan codec 16-bit
+│     ├─ presets/     # warna, tema lampu, susunan tombol, pintasan, template makro
 │     ├─ storage/     # snapshot dan profil (IndexedDB v2 atau memori)
 │     └─ session.ts, backup.ts, profiles.ts, compare.ts, macros.ts, matrix.ts, color.ts
+├─ src-tauri/         # cangkang desktop dan HID native (Rust)
 ├─ tools/probe/       # Fase 0, read-only
 ├─ tools/pwa/         # templat service worker dan plugin build yang menyisipkan daftar berkas
 ├─ tools/icons/       # skrip pembuat ikon (hasilnya di public/)
@@ -269,7 +299,8 @@ gen75-studio/
 - **Satu perintah dalam penerbangan.** Raw HID VIA tidak punya ID permintaan; respons dicocokkan lewat byte perintah. Semua perintah masuk antrean serial, timeout 500 ms, retry 2×.
 - **`showIf` jangan di-`eval`.** Tulis parser ekspresi kecil (`{id}`, angka, `== != < > <= >= && || ( )`).
 - **Batas dari definisi.** Rentang slider, daftar efek, label keycode semuanya dibaca dari JSON; tidak ada angka hardcode di UI.
-- **Pemisahan murni/efek samping.** `core/` tidak menyentuh DOM, agar bisa diuji di Node dan dibungkus Tauri nanti.
+- **Pemisahan murni/efek samping.** `core/` tidak menyentuh DOM, agar bisa diuji di Node dan dipakai ulang oleh versi desktop.
+- **Pilihan siap pakai adalah data.** `core/presets/` berisi tema, warna, susunan tombol, pintasan, dan template makro sebagai tabel biasa, diuji terhadap definisi dan perangkat simulasi.
 
 ---
 
@@ -280,6 +311,7 @@ gen75-studio/
 - WebHID: `requestDevice({ filters: [{ vendorId: 0x36B0, productId: 0x3077, usagePage: 0xFF60, usage: 0x61 }] })` [V] (descriptor mengonfirmasi usage ini).
 - Kirim `sendReport(0, Uint8Array(32))`; terima di event `inputreport`.
 - Byte 0 = ID perintah; sisanya payload. Respons umumnya menggemakan perintah dengan data terisi; `0xFF` = perintah tidak dikenal.
+- Desktop: sisi Rust membuka antarmuka dengan usage page dan usage yang sama, menulis report ID nol diikuti 32 byte, lalu meneruskan input report ke halaman.
 
 ### 9.2 Perintah ([D] `quantum/via.h` QMK; dikonfirmasi di Fase 0)
 
@@ -302,6 +334,8 @@ gen75-studio/
 | `dynamic_keymap_get_buffer` / `set_buffer` | `0x12` / `0x13` | `offset(2B BE), size ≤ 28, [data]` | baca / tulis |
 | `dynamic_keymap_get_encoder` / `set_encoder` | `0x14` / `0x15` | `layer, index, clockwise, [hi, lo]` | baca / tulis |
 
+Permintaan matrix state berubah di protokol 12. Permintaan membawa baris awal (`0x02 0x03 baris`), jawaban mengulangnya di byte 2 dan data mulai di byte 3: `ceil(kolom / 8)` byte per baris, big-endian, paling banyak 28 byte data. Protokol lama menaruh data tepat setelah ID nilai. Membaca jawaban protokol 12 dengan cara lama menggeser semua tombol, persis yang terlihat pada percobaan pertama di keyboard asli.
+
 ### 9.3 Keymap
 
 - Buffer: `layer × baris × kolom × 2 byte`, keycode big-endian, urut baris-mayor per layer.
@@ -318,9 +352,11 @@ gen75-studio/
 | `0x2000-0x3FFF` | mod-tap · `0x4000-0x4FFF` layer-tap |
 | `0x5200 / 0x5220 / 0x5240 / 0x5260 / 0x5280 / 0x52A0 / 0x52C0` | TO / MO / DF / TG / OSL / OSM / TT |
 | `0x7700+` | makro |
+| `0x7820-0x782A` | tombol lampu (kode underglow QMK), dipakai keymap pabrik |
+| `0x7C00-0x7DFF` | keycode quantum; `0x7C16` (Grave Escape) ada di tombol Esc pabrik. `0x7C00-0x7C03` (bootloader, reboot, debug, hapus EEPROM) tidak pernah ditulis |
 | `0x7E00+` | `QK_KB_n` (`CUSTOM(n)`) pada protokol 12; pada protokol ≤ 11 rentang kustom dimulai di `0x5F80` [A] |
 
-11 keycode Gen 75 = `CUSTOM(0)...CUSTOM(10)` sesuai urutan `customKeycodes`. Katalog keycode harus bergantung pada **versi protokol** yang dibaca dari perangkat.
+11 keycode Gen 75 = `CUSTOM(0)...CUSTOM(10)` sesuai urutan `customKeycodes`. Keymap pabrik juga memakai kode kustom sampai `CUSTOM(31)` yang tidak diberi nama oleh definisi; aplikasi menampilkannya sebagai `KB 11` dan seterusnya. Nilai tombol dasar dan lampu sudah dicocokkan dengan `quantum/keycodes.h` QMK dan dengan isi keymap pabrik. Katalog keycode harus bergantung pada **versi protokol** yang dibaca dari perangkat.
 
 ### 9.5 Lighting
 
@@ -408,7 +444,7 @@ Aturan impor backup: tolak bila VID/PID berbeda, matriks berbeda, jumlah layer m
 
 1. **Fase 0 murni baca.** Perintah tulis dan reset tidak pernah dikirim saat probe.
 2. **Snapshot otomatis** sebelum perubahan pertama pada setiap sesi.
-3. **Perintah berbahaya dikunci:** `bootloader_jump` (`0x0B`), `eeprom_reset` (`0x0A`), `macro_reset` (`0x10`), `dynamic_keymap_reset` (`0x06`), dan penugasan `U_EE_CLR` memerlukan konfirmasi yang menyebut dampaknya. Di kode, klien hanya bisa mengirim perintah baca ditambah lima perintah tulis: `0x05` (satu keycode), `0x07` dan `0x09` (nilai dan simpan lighting), `0x0F` (isi buffer makro), `0x15` (keycode encoder). Selain itu ditolak sebelum sampai ke perangkat, dan seluruh perintah tulis ditolak pada mode baca saja.
+3. **Perintah berbahaya dikunci:** `bootloader_jump` (`0x0B`), `eeprom_reset` (`0x0A`), `macro_reset` (`0x10`), `dynamic_keymap_reset` (`0x06`), dan penugasan `U_EE_CLR` memerlukan konfirmasi yang menyebut dampaknya. Di kode, klien hanya bisa mengirim perintah baca ditambah lima perintah tulis: `0x05` (satu keycode), `0x07` dan `0x09` (nilai dan simpan lighting), `0x0F` (isi buffer makro), `0x15` (keycode encoder). Selain itu ditolak sebelum sampai ke perangkat, dan seluruh perintah tulis ditolak pada mode baca saja. Versi desktop memeriksa daftar yang sama sekali lagi di Rust.
 4. **Validasi keycode** sebelum menulis; di luar rentang protokol → ditolak.
 5. **Read-back** setelah setiap penulisan; gagal dua kali → hentikan dan beri tahu pengguna.
 6. **Perangkat terputus saat menulis:** jeda, tampilkan status, tawarkan sambung ulang lalu verifikasi ulang seluruh keymap terhadap snapshot.
@@ -421,29 +457,28 @@ Aturan impor backup: tolak bila VID/PID berbeda, matriks berbeda, jumlah layer m
 
 | Level | Cakupan |
 |---|---|
-| Unit | parser KLE (snapshot terhadap JSON proyek: 83 tombol, ukuran kanvas), codec keycode (round-trip 0-0xFFFF), parser `showIf`, codec makro, skema backup |
-| Simulator | `MockTransport` menerapkan perintah VIA dengan EEPROM di memori + injeksi galat (timeout, respons terpotong, putus sambung) |
-| Integrasi | `ViaClient` terhadap simulator, termasuk pembacaan buffer berpotongan 28 byte |
-| E2E | Playwright dengan stub `navigator.hid` |
+| Unit | parser KLE (83 tombol, ukuran kanvas), codec keycode (round-trip 0-0xFFFF), parser `showIf`, codec makro, skema backup, pergantian bahasa, pilihan siap pakai terhadap definisi |
+| Simulator | `MockViaDevice` menjalankan perintah VIA dengan EEPROM di memori dan injeksi galat |
+| Integrasi | `ViaClient` terhadap simulator, termasuk pembacaan buffer berpotongan 28 byte; transport native terhadap jembatan tiruan |
+| Rust | pembingkaian report dan daftar putih perintah (`cargo test`) |
 | Manual (perangkat) | sambung → baca → ubah 1 tombol → cabut-colok → bertahan; lighting bertahan; backup→restore identik; cabut saat menulis |
-| Matriks browser | Chrome dan Edge stabil di Windows 11 (Linux/macOS opsional) |
+| Browser | Chrome dan Edge stabil di Windows 11 |
 
 ---
 
 ## 13. Peta jalan
 
-| Fase | Isi | Perkiraan kerja | Kriteria selesai |
-|---|---|---|---|
-| **0: Discovery** | halaman probe read-only di [`tools/probe/`](tools/probe/index.html): versi protokol, jumlah layer, makro, matrix state, custom channel 0, dump mentah. Sudah dibuat dan diuji dengan perangkat simulasi; belum dijalankan pada keyboard asli | 3-5 hari | Capabilities terisi; keputusan F10/F14/F15 final; simulator punya data nyata |
-| **1: MVP** | F01-F09 (F09 lewat palet keycode; panel khusus menyusul di Fase 2) | 15-20 hari | terhubung, baca 100% keymap, ubah tombol bertahan setelah cabut-colok; backup→restore identik; lighting tersimpan; uji otomatis hijau. Status: kerangka selesai dan lolos tes otomatis, build, dan uji browser dengan perangkat simulasi; kriteria cabut-colok dan semua yang menyangkut perangkat nyata belum diuji |
-| **2: Lengkap** | F10, F11, F12, F14, F16, F19 | 12-15 hari | makro round-trip identik; tester memakai matrix state; i18n ID/EN. Status: F10, F11, F12, dan F14 selesai dan lolos tes otomatis serta uji browser dengan perangkat simulasi. F16 baru sebagian (tema dan label Mac), i18n ID/EN belum. F19 ditunda sampai format simpan/muat VIA bisa diperiksa. PWA offline selesai setelah Fase 3 (13.2). Round-trip makro terhadap makro buatan VIA belum diuji pada perangkat nyata |
-| **3: Lanjutan** | F13, F18, evaluasi flashing/desktop | 15-25 hari | profil tukar-cepat; keputusan go/no-go flashing berdasarkan bootloader. Status: F13 dan F18 selesai dan lolos tes otomatis serta uji browser dengan perangkat simulasi (tukar profil lewat bilah atas, perbandingan antar profil, migrasi IndexedDB v1 ke v2). Keputusan flashing dan desktop: no-go untuk saat ini, alasannya di 13.1. Belum diuji pada keyboard asli |
-
-Perkiraan di atas kasar (hari kerja efektif satu pengembang) dan akan dikoreksi setelah Fase 0.
+| Fase | Isi | Status |
+|---|---|---|
+| **0: Discovery** | halaman probe read-only di [`tools/probe/`](tools/probe/index.html) | sudah dibuat dan diuji dengan perangkat simulasi. Aplikasinya sudah membaca keyboard asli; halaman probe belum dijalankan di sana |
+| **1: MVP** | F01-F09 | selesai; lolos tes otomatis, build, dan uji browser dengan perangkat simulasi. Penulisan dan cabut-colok pada keyboard asli belum diuji |
+| **2: Lengkap** | F10, F11, F12, F14, F16, F19 | F10, F11, F12, F14, dan F16 (tema, label Mac, Inggris dan Indonesia) selesai. F19 ditunda sampai format VIA bisa diperiksa. PWA offline selesai (13.2). Round-trip terhadap makro buatan VIA belum diuji |
+| **3: Lanjutan** | F13, F18, keputusan flashing dan desktop | F13 dan F18 selesai dan diuji dengan perangkat simulasi. Versi desktop ditambahkan kemudian (13.3). Flashing tetap no-go (13.1) |
+| **4: Kemudahan pakai** | F20, F21 | selesai dan diuji dengan perangkat simulasi |
 
 ### 13.1 Keputusan flashing dan desktop (Fase 3)
 
-**Keputusan: no-go untuk flashing firmware, dan no-go untuk membungkus app sebagai aplikasi desktop.** Keduanya ditinjau ulang bila syarat di bawah terpenuhi.
+**Keputusan saat itu: no-go untuk flashing firmware, dan no-go untuk membungkus app sebagai aplikasi desktop.** Keputusan flashing masih berlaku. Bagian desktop diubah pada 2026-12-04 atas permintaan pemilik (13.3): versi desktop menambah kenyamanan, bukan kemampuan baru terhadap perangkat.
 
 Bukti yang dipakai:
 
@@ -456,7 +491,7 @@ Bukti yang dipakai:
 | Tidak ada firmware sumber dan tidak ada alat update pabrikan yang diketahui, jadi papan yang gagal flash tidak punya jalur pulih yang terbukti | [A] |
 | WebHID tidak bisa berbicara dengan bootloader DFU (kelas USB lain). Flashing dari browser butuh WebUSB dan bootloader berprotokol terbuka | [D] |
 
-Mengapa tidak diteruskan: flashing salah pada papan tanpa jalur pulih yang terbukti bisa mematikan papan secara permanen, sementara semua fitur lain sudah jalan lewat WebHID di Chrome dan Edge. Bungkus desktop (Tauri atau Electron) baru menambah nilai bila ada akses USB non-HID yang dibutuhkan untuk flashing; tanpa itu hanya menambah beban pemasangan dan pembaruan. Bila yang dibutuhkan hanya pemakaian offline, PWA lebih murah dan sudah dikerjakan (13.2).
+Mengapa flashing tidak diteruskan: flashing salah pada papan tanpa jalur pulih yang terbukti bisa mematikan papan secara permanen, sementara semua fitur lain jalan tanpa flashing.
 
 Syarat go (semuanya harus terpenuhi):
 
@@ -493,10 +528,38 @@ Hosting: WebHID dan service worker sama-sama butuh konteks aman, jadi di luar `l
 
 Verifikasi:
 
-- [V] 218 tes unit, 40 di antaranya baru: fungsi plugin (daftar berkas, sidik jari, render templat), worker hasil render dijalankan di sandbox `vm` dengan cache palsu (instalasi, aktivasi, navigasi, `Vary`, pemulihan), dan siklus hidup halaman dengan registrasi palsu. Mutasi sengaja pada worker terdeteksi tes.
+- [V] Tes unit untuk fungsi plugin (daftar berkas, sidik jari, render templat), worker hasil render dijalankan di sandbox `vm` dengan cache palsu (instalasi, aktivasi, navigasi, `Vary`, pemulihan), dan siklus hidup halaman dengan registrasi palsu. Mutasi sengaja pada worker terdeteksi tes.
 - [V] Uji browser pada `vite preview` di `127.0.0.1`: worker terpasang dan mengontrol halaman; dengan server dimatikan halaman, chunk simulasi, dan Setelan tetap tampil; alur pembaruan (versi menunggu, banner, muat ulang atas permintaan, cache lama terhapus, tanpa muat ulang sendiri); setel ulang cache dengan IndexedDB dan localStorage tetap utuh; cache yang dihapus saat registrasi hidup terisi lagi setelah muat ulang.
 - [V] Uji browser pada situs Pages (HTTPS): konteks aman, worker aktif dan mengontrol halaman dengan scope `/gen75-studio/`, sepuluh berkas tersimpan di cache, Setelan menampilkan "siap dipakai tanpa internet", manifest terbaca, dan `navigator.hid` tersedia. Uji offline dengan jaringan putus hanya dilakukan pada `127.0.0.1`, belum pada situs Pages.
 - Belum terbukti: tawaran pemasangan (`beforeinstallprompt`) belum teramati; WebHID di jendela aplikasi terpasang belum diuji; tampilan banner di lebar ponsel belum dicek; toast "siap dipakai tanpa internet" pada instalasi pertama belum teramati langsung di browser (hanya tercakup tes unit untuk perubahan statusnya).
+
+### 13.3 Versi desktop (`.exe` Windows)
+
+**Tujuan:** satu berkas yang terbuka sebagai aplikasi, tanpa browser. Antarmuka, inti, dan tesnya sama dengan versi web.
+
+Isi:
+
+- `src-tauri/`: cangkang Tauri 2. `src/hid.rs` menyediakan empat perintah (list, open, send, close) di atas `hidapi`.
+- `src/core/transport/native.ts`: antarmuka `Transport` yang sama dengan WebHID, di atas jembatan kecil yang bisa ditiru tes.
+- `src/platform/`: memilih WebHID atau jembatan native saat berjalan.
+
+Keputusan:
+
+| Keputusan | Alasan |
+|---|---|
+| Tauri (Rust), bukan Electron atau tulis ulang native | Unduhan kecil, memakai runtime WebView2 yang sudah ada di Windows, dan semua kode lama tetap dipakai. Tulis ulang native tidak terasa lebih cepat: waktunya habis menunggu report HID 32 byte |
+| HID di Rust, bukan WebHID di dalam web view | Pemilih perangkat WebHID dilaporkan tidak muncul di WebView2 |
+| Hanya usage page `0xFF60`, usage `0x61` yang bisa dibuka, dan hanya perintah di daftar putih yang dikirim | Lapis kedua di samping klien TypeScript; sebuah tes memastikan kedua daftar sama |
+| Dua handle perangkat, satu khusus membaca | Penulisan tidak pernah menunggu batas waktu baca |
+| Memeriksa tiap 2 detik untuk keyboard yang baru dicolok | Sederhana dan cukup; keyboard yang sengaja diputus tidak disambung ulang |
+| `.exe` portabel, tanpa installer | Satu berkas untuk disalin. Setelan, profil, dan snapshot disimpan di data aplikasi lokal pengguna |
+
+Batasan:
+
+- Butuh Microsoft Edge WebView2 Runtime (sudah ada di Windows 11).
+- Berkas tidak ditandatangani, jadi Windows SmartScreen memberi peringatan saat pertama dibuka.
+- Profil dan snapshot dari versi web tidak pindah sendiri; ekspor lalu impor.
+- Tidak ada pembaruan otomatis.
 
 ---
 
@@ -509,7 +572,7 @@ Verifikasi:
 | R3 | Baterai/mode tidak bisa dibaca | F15 opsional; tidak dipalsukan |
 | R4 | Penulisan merusak EEPROM/keymap | snapshot, read-back, debounce, kunci perintah berbahaya |
 | R5 | Bug di definisi JSON (bagian 2) | perbaiki definisi; uji dengan kanvas dan opsi layout |
-| R6 | Dukungan browser terbatas | pesan jelas; bungkus desktop dinilai belum perlu (lihat 13.1) |
+| R6 | Dukungan browser terbatas | pesan jelas; versi desktop (13.3) tidak butuh browser |
 | R7 | Isu merek/hak cipta | nama netral, tanpa redistribusi firmware |
 
 **Pertanyaan terbuka** (jawabannya mengubah rancangan):

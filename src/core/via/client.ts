@@ -1,3 +1,4 @@
+import { tr } from '../../i18n';
 import { REPORT_SIZE } from '../transport/types';
 import type { Transport } from '../transport/types';
 import { ALLOWED_COMMANDS, Cmd, KeyboardValue, WRITE_COMMANDS } from './commands';
@@ -10,22 +11,24 @@ export interface ClientOptions {
 
 const DEFAULT_OPTIONS: ClientOptions = { timeoutMs: 500, retries: 2 };
 
-/** Data per report: 32 byte dikurangi 4 byte kepala (perintah, offset 2 byte, ukuran). */
+/** Data per report: 32 bytes minus a 4 byte header (command, 2 byte offset, size). */
 const CHUNK = REPORT_SIZE - 4;
 
 interface RequestOptions {
-  /** Jumlah byte setelah perintah yang harus sama dengan permintaan (parameter yang digemakan firmware). */
+  /** Number of bytes after the command that must match the request (parameters echoed by the firmware). */
   echo?: number;
 }
 
 export class ViaClient {
-  /** Perintah tulis ditolak sampai sesi menyatakan perangkat aman ditulisi. */
+  /** Write commands are rejected until the session says the device is safe to write. */
   writesEnabled = false;
 
   private chain: Promise<unknown> = Promise.resolve();
   private pending: ((report: Uint8Array) => boolean) | null = null;
   private readonly unsubscribe: () => void;
   private readonly options: ClientOptions;
+  /** Set by getProtocolVersion; it decides the shape of the matrix state request. */
+  private protocol = 0;
 
   constructor(
     private readonly transport: Transport,
@@ -76,7 +79,7 @@ export class ViaClient {
 
       this.pending = (r) => {
         if (r[0] !== cmd && r[0] !== Cmd.Unhandled) return false;
-        // respons basi dari permintaan sebelumnya tidak boleh dipakai
+        // a stale reply from an earlier request must not be used
         for (let i = 1; i <= echo; i += 1) if (r[i] !== report[i]) return false;
         clearTimeout(timer);
         this.pending = null;
@@ -95,7 +98,8 @@ export class ViaClient {
 
   async getProtocolVersion(): Promise<number> {
     const r = await this.request([Cmd.ProtocolVersion]);
-    return ((r[1] as number) << 8) | (r[2] as number);
+    this.protocol = ((r[1] as number) << 8) | (r[2] as number);
+    return this.protocol;
   }
 
   async getLayerCount(): Promise<number> {
@@ -126,13 +130,18 @@ export class ViaClient {
     return ((r[4] as number) << 8) | (r[5] as number);
   }
 
-  /** Menulis satu keycode lalu membacanya kembali untuk memastikan tersimpan. */
+  /** Writes one keycode and reads it back to confirm it was stored. */
   async writeKeycode(layer: number, row: number, col: number, code: number): Promise<void> {
-    if (!Number.isInteger(code) || code < 0 || code > 0xffff) throw new RangeError(`keycode di luar jangkauan: ${code}`);
+    if (!Number.isInteger(code) || code < 0 || code > 0xffff) throw new RangeError(tr(`keycode out of range: ${code}`, `keycode di luar jangkauan: ${code}`));
     await this.request([Cmd.SetKeycode, layer, row, col, code >> 8, code & 0xff], { echo: 3 });
     const back = await this.readKeycode(layer, row, col);
     if (back !== code) {
-      throw new ViaVerify(`verifikasi gagal di layer ${layer} (${row},${col}): ditulis 0x${code.toString(16)}, terbaca 0x${back.toString(16)}`);
+      throw new ViaVerify(
+        tr(
+          `verification failed on layer ${layer} (${row},${col}): wrote 0x${code.toString(16)}, read 0x${back.toString(16)}`,
+          `verifikasi gagal di layer ${layer} (${row},${col}): ditulis 0x${code.toString(16)}, terbaca 0x${back.toString(16)}`,
+        ),
+      );
     }
   }
 
@@ -169,19 +178,39 @@ export class ViaClient {
     return ((r[4] as number) << 8) | (r[5] as number);
   }
 
-  /** Menulis keycode putaran encoder lalu membacanya kembali. */
+  /** Writes an encoder rotation keycode and reads it back. */
   async writeEncoder(layer: number, index: number, clockwise: boolean, code: number): Promise<void> {
-    if (!Number.isInteger(code) || code < 0 || code > 0xffff) throw new RangeError(`keycode di luar jangkauan: ${code}`);
+    if (!Number.isInteger(code) || code < 0 || code > 0xffff) throw new RangeError(tr(`keycode out of range: ${code}`, `keycode di luar jangkauan: ${code}`));
     await this.request([Cmd.SetEncoder, layer, index, clockwise ? 1 : 0, code >> 8, code & 0xff], { echo: 3 });
     const back = await this.readEncoder(layer, index, clockwise);
     if (back !== code) {
-      throw new ViaVerify(`verifikasi gagal pada encoder ${index} layer ${layer}: ditulis 0x${code.toString(16)}, terbaca 0x${back.toString(16)}`);
+      throw new ViaVerify(
+        tr(
+          `verification failed on encoder ${index} layer ${layer}: wrote 0x${code.toString(16)}, read 0x${back.toString(16)}`,
+          `verifikasi gagal pada encoder ${index} layer ${layer}: ditulis 0x${code.toString(16)}, terbaca 0x${back.toString(16)}`,
+        ),
+      );
     }
   }
 
+  /**
+   * The state of every key switch, ceil(cols / 8) bytes per row. From protocol 12 the request
+   * carries the first row, the reply repeats it before the data, and one reply holds 28 bytes.
+   */
   async readMatrixState(rows: number, cols: number): Promise<Uint8Array> {
-    const r = await this.request([Cmd.GetKeyboardValue, KeyboardValue.MatrixState], { echo: 1 });
-    return r.slice(2, 2 + rows * Math.ceil(cols / 8));
+    const perRow = Math.ceil(cols / 8);
+    if (this.protocol < 12) {
+      const r = await this.request([Cmd.GetKeyboardValue, KeyboardValue.MatrixState], { echo: 1 });
+      return r.slice(2, 2 + rows * perRow);
+    }
+    const out = new Uint8Array(rows * perRow);
+    const rowsPerReply = Math.floor(CHUNK / perRow);
+    for (let first = 0; first < rows; first += rowsPerReply) {
+      const size = Math.min(rowsPerReply, rows - first) * perRow;
+      const r = await this.request([Cmd.GetKeyboardValue, KeyboardValue.MatrixState, first], { echo: 2 });
+      out.set(r.subarray(3, 3 + size), first * perRow);
+    }
+    return out;
   }
 
   async customGet(channel: number, valueId: number, length: number): Promise<number[]> {

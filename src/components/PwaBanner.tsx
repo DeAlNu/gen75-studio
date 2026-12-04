@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { pwa } from '../pwa';
 import { usePwa } from '../pwa/status';
 import { appStore, useApp } from '../state/app';
+import { tr } from '../i18n';
 
-/** Pemberitahuan versi baru. Memuat ulang hanya atas permintaan pengguna, tidak pernah otomatis. */
+/** New version notice. Reloads only when the user asks, never on its own. */
 export function PwaBanner() {
   const updateReady = usePwa((s) => s.updateReady);
   const busy = useApp((s) => s.busy);
@@ -20,13 +21,18 @@ export function PwaBanner() {
 
   return (
     <div className="banner" role="status">
-      <span>Versi baru Gen75 Studio sudah diunduh. Memuat ulang menghapus riwayat undo dan redo sesi ini.</span>
+      <span>
+        {tr(
+          'A new version of Gen75 Studio is downloaded. Reloading clears the undo and redo history of this session.',
+          'Versi baru Gen75 Studio sudah diunduh. Memuat ulang menghapus riwayat undo dan redo sesi ini.',
+        )}
+      </span>
       <span className="acts">
         <button type="button" className="btn primary" disabled={busy || applying} onClick={() => void apply()}>
-          {applying ? 'Memuat ulang...' : 'Muat ulang sekarang'}
+          {applying ? tr('Reloading...', 'Memuat ulang...') : tr('Reload now', 'Muat ulang sekarang')}
         </button>
         <button type="button" className="btn" disabled={applying} onClick={() => setHidden(true)}>
-          Nanti
+          {tr('Later', 'Nanti')}
         </button>
       </span>
     </div>

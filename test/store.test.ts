@@ -30,8 +30,8 @@ const keyIndex = (code: number): number => MOCK_LAYER0.indexOf(code);
 const slot = (i: number): number => gen75.keys[i]!.row * 16 + gen75.keys[i]!.col;
 const writes = (dev: MockViaDevice, cmd: number): number => dev.sent.filter((r) => r[0] === cmd).length;
 
-describe('koneksi', () => {
-  it('terhubung ke perangkat simulasi dan mengambil snapshot awal', async () => {
+describe('connection', () => {
+  it('connects to the simulated device and takes the first snapshot', async () => {
     const { store, snapshots } = make();
     await store.getState().connectMock();
     const s = store.getState();
@@ -43,7 +43,7 @@ describe('koneksi', () => {
     expect(s.snapshots).toHaveLength(1);
   });
 
-  it('tidak menumpuk snapshot yang isinya sama saat sambung ulang', async () => {
+  it('does not pile up identical snapshots on reconnect', async () => {
     const { store, snapshots } = make();
     await store.getState().connectMock();
     await store.getState().disconnect();
@@ -52,14 +52,14 @@ describe('koneksi', () => {
     expect(await snapshots.list()).toHaveLength(1);
   });
 
-  it('berstatus error bila perangkat tidak merespons', async () => {
+  it('is in error status when the device does not respond', async () => {
     const { store } = make(undefined, true);
     await store.getState().connectMock();
     expect(store.getState().status).toBe('error');
-    expect(store.getState().error).toMatch(/tidak merespons/);
+    expect(store.getState().error).toMatch(/did not answer/);
   });
 
-  it('berstatus disconnected saat perangkat dicabut', async () => {
+  it('is in disconnected status when the device is unplugged', async () => {
     const { store, holder } = make();
     await store.getState().connectMock();
     holder.dev!.unplug();
@@ -67,14 +67,14 @@ describe('koneksi', () => {
   });
 });
 
-describe('penyuntingan keymap', () => {
+describe('keymap editing', () => {
   const connect = async (mock?: MockOptions) => {
     const ctx = make(mock);
     await ctx.store.getState().connectMock();
     return ctx;
   };
 
-  it('menulis satu tombol lalu undo dan redo', async () => {
+  it('writes one key, then undo and redo', async () => {
     const { store, holder } = await connect();
     const a = keyIndex(0x04);
     const key = gen75.keys[a]!;
@@ -95,7 +95,7 @@ describe('penyuntingan keymap', () => {
     expect(store.getState().past).toHaveLength(1);
   });
 
-  it('menulis beberapa tombol sekaligus dan membatalkannya dalam satu langkah', async () => {
+  it('writes several keys at once and undoes them in one step', async () => {
     const { store, holder } = await connect();
     const a = keyIndex(0x04);
     const z = keyIndex(0x1d);
@@ -111,7 +111,7 @@ describe('penyuntingan keymap', () => {
     expect(holder.dev!.keycodeAt(0, gen75.keys[z]!.row, gen75.keys[z]!.col)).toBe(0x1d);
   });
 
-  it('menulis pada layer yang sedang dipilih', async () => {
+  it('writes on the selected layer', async () => {
     const { store, holder } = await connect();
     const a = keyIndex(0x04);
     store.getState().select([a]);
@@ -121,7 +121,7 @@ describe('penyuntingan keymap', () => {
     expect(holder.dev!.keycodeAt(0, gen75.keys[a]!.row, gen75.keys[a]!.col)).toBe(0x04);
   });
 
-  it('tidak menulis dan tidak mencatat riwayat bila keycode sama', async () => {
+  it('writes nothing and records no history when the keycode is the same', async () => {
     const { store, holder } = await connect();
     store.getState().select([keyIndex(0x04)]);
     expect(await store.getState().assignKeycode(0x04)).toEqual({ ok: true });
@@ -129,7 +129,7 @@ describe('penyuntingan keymap', () => {
     expect(store.getState().past).toHaveLength(0);
   });
 
-  it('meminta konfirmasi untuk keycode berbahaya', async () => {
+  it('asks to confirm dangerous keycodes', async () => {
     const { store, holder } = await connect();
     store.getState().select([keyIndex(0x04)]);
     const refused = await store.getState().assignKeycode(0x7e0a);
@@ -139,16 +139,16 @@ describe('penyuntingan keymap', () => {
     expect(writes(holder.dev!, 0x05)).toBe(1);
   });
 
-  it('menolak keycode di luar rentang dan masukan tanpa tombol terpilih', async () => {
+  it('rejects keycodes out of range and input with no key selected', async () => {
     const { store, holder } = await connect();
     store.getState().select([keyIndex(0x04)]);
-    expect(await store.getState().assignKeycode(0x7c00, { confirmed: true })).toMatchObject({ ok: false, message: expect.stringMatching(/di luar rentang/) });
+    expect(await store.getState().assignKeycode(0x7c00, { confirmed: true })).toMatchObject({ ok: false, message: expect.stringMatching(/outside the known ranges/) });
     store.getState().select([]);
-    expect(await store.getState().assignKeycode(0x05)).toMatchObject({ ok: false, message: expect.stringMatching(/Pilih tombol/) });
+    expect(await store.getState().assignKeycode(0x05)).toMatchObject({ ok: false, message: expect.stringMatching(/Pick a key/) });
     expect(writes(holder.dev!, 0x05)).toBe(0);
   });
 
-  it('menolak semua penulisan pada mode baca saja', async () => {
+  it('rejects every write in read only mode', async () => {
     const { store, holder } = await connect({ protocol: 11 });
     expect(store.getState().writable).toBe(false);
     store.getState().select([keyIndex(0x04)]);
@@ -156,7 +156,7 @@ describe('penyuntingan keymap', () => {
     expect(writes(holder.dev!, 0x05)).toBe(0);
   });
 
-  it('mengatur pilihan tombol dan layer dengan batas yang aman', async () => {
+  it('keeps key and layer selection within safe bounds', async () => {
     const { store } = await connect();
     store.getState().select([3, 3, 5, 9999]);
     expect(store.getState().selected).toEqual([3, 5]);
@@ -170,7 +170,7 @@ describe('penyuntingan keymap', () => {
 });
 
 describe('lighting', () => {
-  it('menunda penulisan, hanya mengirim nilai terakhir, lalu menyimpan sekali', async () => {
+  it('delays writing, sends only the last value, then saves once', async () => {
     vi.useFakeTimers();
     try {
       const { store, holder } = make();
@@ -195,7 +195,7 @@ describe('lighting', () => {
     }
   });
 
-  it('flushLighting menulis dan menyimpan seketika', async () => {
+  it('flushLighting writes and saves immediately', async () => {
     const { store, holder } = make();
     await store.getState().connectMock();
     store.getState().setLightingValue('id_qmk_rgb_matrix_effect', 5);
@@ -204,7 +204,7 @@ describe('lighting', () => {
     expect(holder.dev!.saves).toEqual([3]);
   });
 
-  it('mengabaikan nilai lighting yang tidak dikenal', async () => {
+  it('ignores an unknown lighting value', async () => {
     const { store, holder } = make();
     await store.getState().connectMock();
     store.getState().setLightingValue('id_tidak_ada', 1);
@@ -213,7 +213,7 @@ describe('lighting', () => {
   });
 });
 
-describe('backup dan pemulihan', () => {
+describe('backup and restore', () => {
   async function prepared(edit: (layer0: string[], a: number) => void, lighting?: Record<string, unknown>) {
     const ctx = make();
     await ctx.store.getState().connectMock();
@@ -227,7 +227,7 @@ describe('backup dan pemulihan', () => {
     return { ...ctx, prep, a };
   }
 
-  it('mengekspor keadaan perangkat', async () => {
+  it('exports the device state', async () => {
     const { store } = make();
     expect(store.getState().exportBackup()).toBeNull();
     await store.getState().connectMock();
@@ -236,7 +236,7 @@ describe('backup dan pemulihan', () => {
     expect(b.lighting).not.toBeNull();
   });
 
-  it('memulihkan perubahan satu tombol dan mencatat snapshot sebelum pulih', async () => {
+  it('restores a one key change and takes a snapshot first', async () => {
     const { store, holder, snapshots, prep, a } = await prepared((l, s) => {
       l[s] = '0x0005';
     });
@@ -250,7 +250,7 @@ describe('backup dan pemulihan', () => {
     expect((await snapshots.list()).map((s) => s.reason).sort()).toEqual(['before-restore', 'connect']);
   });
 
-  it('memulihkan nilai lighting dan menyimpannya', async () => {
+  it('restores lighting values and saves them', async () => {
     const { store, holder, prep } = await prepared(() => undefined, {
       id_qmk_rgb_matrix_brightness: 64,
       id_qmk_rgb_matrix_effect: 12,
@@ -264,7 +264,7 @@ describe('backup dan pemulihan', () => {
     expect(holder.dev!.saves).toEqual([3]);
   });
 
-  it('menahan pemulihan yang berisi keycode berisiko sampai dikonfirmasi', async () => {
+  it('holds a restore with risky keycodes until confirmed', async () => {
     const { store, holder, prep } = await prepared((l, s) => {
       l[s] = '0x7E0A';
     });
@@ -274,7 +274,7 @@ describe('backup dan pemulihan', () => {
     expect(await store.getState().applyRestore(prep, { confirmedDanger: true })).toMatchObject({ ok: true, applied: 1 });
   });
 
-  it('menolak berkas yang tidak valid dengan alasan yang jelas', async () => {
+  it('rejects an invalid file with a clear reason', async () => {
     const { store } = make();
     await store.getState().connectMock();
     const r = store.getState().prepareRestore('{"schemaVersion":1}');

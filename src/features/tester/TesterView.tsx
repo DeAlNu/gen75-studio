@@ -7,6 +7,7 @@ import { hidFromEventCode } from '../../core/hid-codes';
 import { describeKeycode } from '../../core/keycodes';
 import { appStore, definition, useApp } from '../../state/app';
 import { keycodeContext } from '../../state/store';
+import { tr } from '../../i18n';
 
 const keys = visibleKeys(definition, defaultChoices(definition));
 const cols = definition.matrix.cols;
@@ -43,7 +44,7 @@ export function TesterView() {
     }
   };
 
-  // sumber utama: keadaan matriks dari perangkat
+  // main source: the matrix state from the device
   useEffect(() => {
     if (!running || mode === 'browser') return;
     let stopped = false;
@@ -70,7 +71,7 @@ export function TesterView() {
     };
   }, [running, mode === 'browser']);
 
-  // cadangan: event keyboard browser, dipetakan lewat keymap layer 0
+  // fallback: browser key events, mapped through the layer 0 keymap
   useEffect(() => {
     if (!running || mode !== 'browser') return;
     const held = new Set<string>();
@@ -107,23 +108,28 @@ export function TesterView() {
   const tested = keys.filter((k) => seen.has(`${k.row},${k.col}`)).length;
   const modeText =
     mode === 'device'
-      ? 'Membaca keadaan matriks langsung dari keyboard.'
+      ? tr('Reading the matrix state from the keyboard.', 'Membaca keadaan matriks langsung dari keyboard.')
       : mode === 'browser'
-        ? 'Firmware tidak mendukung pembacaan matriks. Memakai event keyboard browser: Fn dan knob tidak terdeteksi.'
+        ? tr(
+            'The firmware does not support reading the matrix. Using browser key events: Fn and the knob are not detected.',
+            'Firmware tidak mendukung pembacaan matriks. Memakai event keyboard browser: Fn dan knob tidak terdeteksi.',
+          )
         : running
-          ? 'Menunggu data dari keyboard...'
-          : 'Dijeda.';
+          ? tr('Waiting for data from the keyboard...', 'Menunggu data dari keyboard...')
+          : tr('Paused.', 'Dijeda.');
 
   return (
     <section>
       <h2>Tester</h2>
       <p className="hint">
-        Tekan tombol di keyboard untuk melihatnya menyala. Tombol yang pernah ditekan tetap berwarna agar kelihatan mana yang belum teruji.
-        Posisi dibaca dari matriks, jadi tombol dengan keycode apa pun ikut terbaca, termasuk Fn dan knob.
+        {tr(
+          'Press keys on the keyboard to see them light up. Keys pressed before stay colored, so the untested ones stand out. Positions come from the matrix, so a key with any keycode is seen, including Fn and the knob.',
+          'Tekan tombol di keyboard untuk melihatnya menyala. Tombol yang pernah ditekan tetap berwarna agar kelihatan mana yang belum teruji. Posisi dibaca dari matriks, jadi tombol dengan keycode apa pun ikut terbaca, termasuk Fn dan knob.',
+        )}
       </p>
       <div className="row">
         <button type="button" className="btn primary" onClick={() => setRunning((r) => !r)}>
-          {running ? 'Jeda' : 'Lanjutkan'}
+          {running ? tr('Pause', 'Jeda') : tr('Resume', 'Lanjutkan')}
         </button>
         <button
           type="button"
@@ -144,7 +150,7 @@ export function TesterView() {
       )}
       <div className="stats">
         <div>
-          Teruji{' '}
+          {tr('Tested', 'Teruji')}{' '}
           <b>
             {tested} / {keys.length}
           </b>
@@ -154,7 +160,7 @@ export function TesterView() {
         keys={keys}
         width={definition.width}
         height={definition.height}
-        label="Kanvas tester"
+        label={tr('Tester canvas', 'Kanvas tester')}
         legend={(k) => macLabel(describeKeycode(codeAt(k.row, k.col), ctx).label, mac)}
         keyClass={(k) => (now.has(`${k.row},${k.col}`) ? 'now' : seen.has(`${k.row},${k.col}`) ? 'seen' : '')}
       />

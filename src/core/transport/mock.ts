@@ -7,19 +7,20 @@ import { Cmd } from '../via/commands';
 import { buildMockKeymap } from './mock-keymap';
 import { REPORT_SIZE } from './types';
 import type { Transport } from './types';
+import { tr } from '../../i18n';
 
 export interface MockOptions {
   protocol?: number;
   layers?: number;
-  /** Jeda respons dalam ms; 0 berarti langsung (microtask). */
+  /** Reply delay in ms; 0 means right away (microtask). */
   latencyMs?: number;
-  /** false: lighting dijawab "tidak dikenal" seperti firmware tanpa RGB matrix VIA. */
+  /** false: lighting is answered "unknown", like firmware without the VIA RGB matrix. */
   lighting?: boolean;
-  /** false: perintah makro dijawab "tidak dikenal". */
+  /** false: macro commands are answered "unknown". */
   macros?: boolean;
-  /** false: perintah encoder dijawab "tidak dikenal". */
+  /** false: encoder commands are answered "unknown". */
   encoders?: boolean;
-  /** false: pembacaan matriks dijawab "tidak dikenal". */
+  /** false: matrix reads are answered "unknown". */
   matrixState?: boolean;
 }
 
@@ -46,9 +47,11 @@ function defaultMacros(): Uint8Array {
   return encodeMacroBuffer(entries, MACRO_SIZE);
 }
 
-/** Perangkat VIA tiruan di memori, dipakai untuk tes dan mode simulasi. */
+/** An in memory VIA device, used by tests and simulation mode. */
 export class MockViaDevice implements Transport {
-  readonly label = 'Gaming keyboard (simulasi)';
+  get label(): string {
+    return tr('Gaming keyboard (simulation)', 'Gaming keyboard (simulasi)');
+  }
   readonly vendorId: number;
   readonly productId: number;
   readonly keymap: Uint8Array;
@@ -59,15 +62,15 @@ export class MockViaDevice implements Transport {
     [3, [128]],
     [4, [10, 255]],
   ]);
-  /** Keycode putaran encoder, kunci "layer,indeks,arah" (arah 1 = searah jarum jam). */
+  /** Encoder rotation keycodes, key "layer,index,direction" (direction 1 = clockwise). */
   readonly encoderMap = new Map<string, number>();
-  /** Posisi "baris,kolom" yang sedang ditekan pada matriks. */
+  /** "row,column" positions currently pressed on the matrix. */
   readonly pressed = new Set<string>();
-  /** Semua report keluar yang diterima (byte pertama = perintah). */
+  /** Every outgoing report received (first byte = command). */
   readonly sent: number[][] = [];
-  /** Channel yang pernah disimpan lewat custom_save. */
+  /** Channels saved through custom_save. */
   readonly saves: number[] = [];
-  /** Setiap penulisan buffer makro yang diterima. */
+  /** Every macro buffer write received. */
   readonly macroWrites: { offset: number; size: number }[] = [];
 
   private readonly rows: number;
@@ -105,12 +108,12 @@ export class MockViaDevice implements Transport {
     }
   }
 
-  /** Membuang n respons berikutnya, untuk menguji timeout dan retry. */
+  /** Drops the next n replies, to test timeouts and retries. */
   dropNext(n: number): void {
     this.dropCount = n;
   }
 
-  /** Mengirim report liar ke aplikasi, mis. respons basi. */
+  /** Sends a stray report to the app, e.g. a stale reply. */
   inject(report: number[]): void {
     const r = new Uint8Array(REPORT_SIZE);
     r.set(report);
@@ -137,7 +140,7 @@ export class MockViaDevice implements Transport {
   }
 
   async send(report: Uint8Array): Promise<void> {
-    if (this.closed) throw new Error('perangkat sudah dicabut');
+    if (this.closed) throw new Error(tr('the device has been unplugged', 'perangkat sudah dicabut'));
     this.sent.push(Array.from(report));
     const res = this.handle(report);
     if (this.dropCount > 0) {
@@ -190,7 +193,15 @@ export class MockViaDevice implements Transport {
           return r;
         }
         if (req[1] === 3 && this.matrixEnabled) {
-          r.set(encodeMatrix(this.pressed, this.rows, this.cols), 2);
+          const state = encodeMatrix(this.pressed, this.rows, this.cols);
+          if (this.protocol < 12) {
+            r.set(state, 2);
+            return r;
+          }
+          // protocol 12: byte 2 is the first row, echoed from the request, and the data follows it
+          const perRow = Math.ceil(this.cols / 8);
+          const first = (req[2] as number) * perRow;
+          r.set(state.subarray(first, first + Math.floor(28 / perRow) * perRow), 3);
           return r;
         }
         return unhandled();

@@ -19,22 +19,22 @@ import { decodeMatrix, encodeMatrix } from '../src/core/matrix';
 const bytes = (s: string): number[] => Array.from(s, (c) => c.charCodeAt(0));
 const PIPE = 0x7c;
 
-describe('serialisasi aksi makro', () => {
-  it('ketuk, tahan, dan lepas memakai awalan 0x01', () => {
+describe('macro action serialization', () => {
+  it('prefixes tap, down and up with 0x01', () => {
     expect(serializeAction({ kind: 'tap', keycode: 0x06 })).toEqual([1, 1, 6]);
     expect(serializeAction({ kind: 'down', keycode: 0xe0 })).toEqual([1, 2, 0xe0]);
     expect(serializeAction({ kind: 'up', keycode: 0xe0 })).toEqual([1, 3, 0xe0]);
   });
 
-  it('menulis jeda sebagai angka desimal yang diakhiri garis tegak', () => {
+  it('writes a delay as decimal digits ended by a pipe', () => {
     expect(serializeAction({ kind: 'delay', ms: 250 })).toEqual([1, 4, ...bytes('250'), PIPE]);
   });
 
-  it('menulis teks ASCII apa adanya', () => {
+  it('writes ASCII text as is', () => {
     expect(serializeAction({ kind: 'text', text: 'Hi!' })).toEqual(bytes('Hi!'));
   });
 
-  it('menolak nilai yang tidak valid', () => {
+  it('rejects invalid values', () => {
     expect(() => serializeAction({ kind: 'tap', keycode: 0 })).toThrow(MacroError);
     expect(() => serializeAction({ kind: 'tap', keycode: 1 })).toThrow(MacroError);
     expect(() => serializeAction({ kind: 'tap', keycode: 0x1ff })).toThrow(MacroError);
@@ -46,15 +46,15 @@ describe('serialisasi aksi makro', () => {
     expect(() => serializeAction({ kind: 'text', text: 'a\nb' })).toThrow(MacroError);
   });
 
-  it('menerangkan aksi dalam kata-kata', () => {
-    expect(actionLabel({ kind: 'tap', keycode: 0x06 })).toBe('Ketuk C');
-    expect(actionLabel({ kind: 'delay', ms: 100 })).toBe('Jeda 100 ms');
-    expect(actionLabel({ kind: 'text', text: 'ab' })).toBe('Ketik "ab"');
+  it('describes actions in words', () => {
+    expect(actionLabel({ kind: 'tap', keycode: 0x06 })).toBe('Tap C');
+    expect(actionLabel({ kind: 'delay', ms: 100 })).toBe('Delay 100 ms');
+    expect(actionLabel({ kind: 'text', text: 'ab' })).toBe('Type "ab"');
   });
 });
 
 describe('parseMacroBytes', () => {
-  it('mengurai urutan campuran dan menggabungkan karakter berurutan menjadi satu teks', () => {
+  it('parses a mixed sequence and joins consecutive characters into one text', () => {
     const e = parseMacroBytes([1, 2, 0xe0, 1, 1, 6, 1, 3, 0xe0, ...bytes('ab'), 1, 4, ...bytes('100'), PIPE, ...bytes('c')]);
     expect(e).toEqual({
       kind: 'actions',
@@ -69,11 +69,11 @@ describe('parseMacroBytes', () => {
     });
   });
 
-  it('menganggap makro kosong sebagai daftar aksi kosong', () => {
+  it('treats an empty macro as no actions', () => {
     expect(parseMacroBytes([])).toEqual({ kind: 'actions', actions: [] });
   });
 
-  it('menjadikan urutan yang tidak dikenal sebagai makro mentah', () => {
+  it('keeps an unknown sequence as a raw macro', () => {
     for (const raw of [
       [1, 5, 0x12, 0x34],
       [1, 1],
@@ -89,20 +89,20 @@ describe('parseMacroBytes', () => {
   });
 });
 
-describe('buffer makro', () => {
+describe('macro buffer', () => {
   const sample = (): MacroEntry[] => [
     { kind: 'actions', actions: [{ kind: 'tap', keycode: 6 }] },
     { kind: 'actions', actions: [] },
     { kind: 'actions', actions: [{ kind: 'text', text: 'hi' }] },
   ];
 
-  it('memisahkan makro dengan byte nol dan mengisi sisa dengan nol', () => {
+  it('separates macros with a zero byte and fills the rest with zeros', () => {
     const expected = new Array<number>(16).fill(0);
     expected.splice(0, 7, 1, 1, 6, 0, 0, 0x68, 0x69);
     expect(Array.from(encodeMacroBuffer(sample(), 16))).toEqual(expected);
   });
 
-  it('bolak-balik antara buffer dan entri', () => {
+  it('round trips between buffer and entries', () => {
     const buf = encodeMacroBuffer(sample(), 16);
     const entries = parseMacroBuffer(buf, 3);
     expect(entries).toHaveLength(3);
@@ -112,13 +112,13 @@ describe('buffer makro', () => {
     expect(Array.from(encodeMacroBuffer(entries, 16))).toEqual(Array.from(buf));
   });
 
-  it('menganggap buffer kosong sebagai makro-makro kosong', () => {
+  it('treats an empty buffer as empty macros', () => {
     const entries = parseMacroBuffer(new Uint8Array(32), 4);
     expect(entries).toHaveLength(4);
     expect(entries.every((e) => e.kind === 'actions' && e.actions.length === 0)).toBe(true);
   });
 
-  it('mempertahankan byte asli makro yang tidak diubah', () => {
+  it('keeps the original bytes of unchanged macros', () => {
     const original = [1, 4, ...bytes('0250'), PIPE];
     const [entry] = parseMacroBuffer(Uint8Array.from([...original, 0, 0]), 1);
     expect(serializeEntry(entry!)).toEqual(original);
@@ -126,34 +126,34 @@ describe('buffer makro', () => {
     expect(serializeEntry({ kind: 'actions', actions: entry.actions })).toEqual([1, 4, ...bytes('250'), PIPE]);
   });
 
-  it('mempertahankan makro mentah apa adanya', () => {
+  it('keeps raw macros as they are', () => {
     const raw: MacroEntry = { kind: 'raw', bytes: [1, 5, 0x12, 0x34] };
     const buf = encodeMacroBuffer([raw, { kind: 'actions', actions: [{ kind: 'text', text: 'x' }] }], 16);
     expect(Array.from(buf.subarray(0, 8))).toEqual([1, 5, 0x12, 0x34, 0, 0x78, 0, 0]);
   });
 
-  it('menghitung pemakaian memori dan menolak yang tidak muat', () => {
+  it('counts memory use and rejects what does not fit', () => {
     expect(macroUsage(sample(), 16)).toEqual({ used: 7, size: 16, fits: true });
     expect(macroUsage(sample(), 8).fits).toBe(true);
     expect(macroUsage(sample(), 7).fits).toBe(false);
-    expect(() => encodeMacroBuffer(sample(), 7)).toThrow(/penuh/);
+    expect(() => encodeMacroBuffer(sample(), 7)).toThrow(/full/);
   });
 
-  it('tidak melempar galat saat menghitung entri yang tidak valid', () => {
+  it('does not throw when counting an invalid entry', () => {
     const invalid: MacroEntry = { kind: 'actions', actions: [{ kind: 'delay', ms: 0 }] };
     expect(() => macroUsage([invalid, ...sample()], 16)).not.toThrow();
     expect(macroUsage([invalid, ...sample()], 16).used).toBe(macroUsage(sample(), 16).used + 1);
     expect(() => encodeMacroBuffer([invalid], 16)).toThrow(MacroError);
   });
 
-  it('memvalidasi entri', () => {
+  it('validates entries', () => {
     expect(validateEntry({ kind: 'actions', actions: [{ kind: 'tap', keycode: 6 }] })).toBeNull();
-    expect(validateEntry({ kind: 'actions', actions: [{ kind: 'delay', ms: 0 }] })).toMatch(/jeda/);
+    expect(validateEntry({ kind: 'actions', actions: [{ kind: 'delay', ms: 0 }] })).toMatch(/delay/);
   });
 });
 
 describe('MacroRecorder', () => {
-  it('menggabungkan tekan dan lepas berurutan menjadi ketukan', () => {
+  it('joins a press and release in a row into a tap', () => {
     const r = new MacroRecorder();
     r.down(6, 0);
     r.up(6, 50);
@@ -165,7 +165,7 @@ describe('MacroRecorder', () => {
     ]);
   });
 
-  it('mempertahankan tahan dan lepas untuk kombinasi dengan modifier', () => {
+  it('keeps down and up for combinations with a modifier', () => {
     const r = new MacroRecorder();
     r.down(0xe0, 0);
     r.down(6, 20);
@@ -178,7 +178,7 @@ describe('MacroRecorder', () => {
     ]);
   });
 
-  it('menyisipkan jeda hanya bila diminta dan cukup besar', () => {
+  it('adds delays only when asked and long enough', () => {
     const make = (): MacroRecorder => {
       const r = new MacroRecorder();
       r.down(6, 0);
@@ -198,7 +198,7 @@ describe('MacroRecorder', () => {
     expect(make().finish(500, { delays: false })).toHaveLength(3);
   });
 
-  it('melepas tombol yang masih tertahan saat selesai dan mengabaikan pengulangan', () => {
+  it('releases keys still held at the end and ignores repeats', () => {
     const r = new MacroRecorder();
     r.down(6, 0);
     r.down(6, 10);
@@ -208,8 +208,8 @@ describe('MacroRecorder', () => {
   });
 });
 
-describe('kode HID dari event browser', () => {
-  it('memetakan tombol umum', () => {
+describe('HID codes from browser events', () => {
+  it('maps common keys', () => {
     expect(hidFromEventCode('KeyA')).toBe(0x04);
     expect(hidFromEventCode('Digit1')).toBe(0x1e);
     expect(hidFromEventCode('Enter')).toBe(0x28);
@@ -219,28 +219,28 @@ describe('kode HID dari event browser', () => {
     expect(hidFromEventCode('Unidentified')).toBeNull();
   });
 
-  it('semua hasil pemetaan ada di katalog keycode dan tidak ganda', () => {
+  it('maps only to catalogued keycodes, without duplicates', () => {
     const values = [...HID_BY_EVENT_CODE.values()];
     for (const v of values) expect(BASIC_BY_CODE.has(v)).toBe(true);
     expect(new Set(values).size).toBe(values.length);
   });
 });
 
-describe('matriks', () => {
-  it('mengubah posisi tertekan menjadi byte dan kembali', () => {
+describe('matrix', () => {
+  it('turns pressed positions into bytes and back', () => {
     const pressed = new Set(['0,1', '3,15', '5,0']);
     const bytes16 = encodeMatrix(pressed, 6, 16);
     expect(bytes16).toHaveLength(12);
     expect(decodeMatrix(bytes16, 6, 16)).toEqual(pressed);
   });
 
-  it('memakai byte tertinggi lebih dulu dan bit 0 untuk kolom 0', () => {
+  it('uses the high byte first, with bit 0 as column 0', () => {
     expect(Array.from(encodeMatrix(new Set(['0,15']), 1, 16))).toEqual([0x80, 0x00]);
     expect(Array.from(encodeMatrix(new Set(['0,0']), 1, 16))).toEqual([0x00, 0x01]);
     expect(Array.from(encodeMatrix(new Set(['1,7']), 2, 8))).toEqual([0x00, 0x80]);
   });
 
-  it('mengabaikan posisi di luar ukuran matriks', () => {
+  it('ignores positions outside the matrix', () => {
     expect(encodeMatrix(new Set(['9,9']), 6, 16).every((b) => b === 0)).toBe(true);
     expect(decodeMatrix(new Uint8Array(12), 6, 16).size).toBe(0);
   });

@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="id">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Probe Gen 75</title>
+<title>Gen 75 Probe</title>
 <style>
 :root{--bg:#0e1015;--panel:#161922;--panel2:#1d212c;--line:#2a2f3c;--text:#e8eaf0;--muted:#9aa1b4;--accent:#ff7a1a;--ink:#1a0e00;--ok:#3ddc97;--bad:#ff6b78;--warn:#ffcc4d}
 @media (prefers-color-scheme:light){:root{--bg:#f3f4f8;--panel:#fff;--panel2:#eceef4;--line:#d6dae4;--text:#161922;--muted:#586078;--accent:#d95c00;--ink:#fff;--ok:#12805a;--bad:#c42b3a;--warn:#8a5a00}}
@@ -22,6 +22,7 @@ button.pri{background:var(--accent);border-color:var(--accent);color:var(--ink);
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 label{color:var(--muted);display:inline-flex;gap:6px;align-items:center}
 .pill{display:inline-flex;gap:6px;align-items:center;padding:3px 10px;border:1px solid var(--line);border-radius:999px;background:var(--panel2);font-size:12px;color:var(--muted)}
+.lang{float:right;font-size:12px}.lang a{color:var(--muted)}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--warn)}
 .pill.on .dot{background:var(--ok)}
 .notice{border-left:3px solid var(--warn);background:var(--panel2);padding:8px 12px;border-radius:0 8px 8px 0;margin-bottom:12px}
@@ -42,53 +43,54 @@ ul{margin:0 0 8px;padding-left:20px;color:var(--muted)}
 </head>
 <body>
 <main>
-  <h1>Probe Gen 75</h1>
-  <p>Halaman ini hanya membaca data dari keyboard. Tidak ada perintah tulis, reset, atau lompat ke bootloader yang dikirim. Hasilnya dipakai untuk memastikan protokol firmware sebelum aplikasi utama dibuat.</p>
+  <span class="lang"><a id="langLink" href="?lang=id">Bahasa Indonesia</a></span>
+  <h1>Gen 75 Probe</h1>
+  <p data-id="Halaman ini hanya membaca data dari keyboard. Tidak ada perintah tulis, reset, atau lompat ke bootloader yang dikirim. Hasilnya dipakai untuk memastikan jawaban firmware sebelum aplikasi menulis apa pun.">This page only reads data from the keyboard. No write, reset or bootloader jump command is ever sent. The result is used to confirm how the firmware answers before the app writes anything.</p>
 
-  <div class="notice sim" id="simNote" hidden>Mode simulasi aktif: perangkat di bawah ini palsu dan hanya ada di halaman ini.</div>
-  <div class="notice" id="noHid" hidden>Browser ini tidak mendukung WebHID. Pakai Chrome atau Edge versi terbaru.</div>
+  <div class="notice sim" id="simNote" hidden data-id="Mode simulasi aktif: perangkat di bawah ini palsu dan hanya ada di halaman ini.">Simulation mode: the device below is fake and only exists on this page.</div>
+  <div class="notice" id="noHid" hidden data-id="Browser ini tidak mendukung WebHID. Pakai Chrome atau Edge versi terbaru.">This browser does not support WebHID. Use a recent Chrome or Edge.</div>
 
   <section class="card">
-    <h2>Persiapan</h2>
+    <h2 data-id="Persiapan">Before you start</h2>
     <ul>
-      <li>Sambungkan keyboard lewat kabel USB (mode kabel).</li>
-      <li>Tutup tab VIA dan aplikasi lain yang memakai keyboard, supaya perangkat tidak terkunci.</li>
-      <li>Klik Sambungkan, lalu pilih perangkat di dialog browser.</li>
+      <li data-id="Sambungkan keyboard lewat kabel USB (mode kabel).">Connect the keyboard with the USB cable (wired mode).</li>
+      <li data-id="Tutup tab VIA dan aplikasi lain yang memakai keyboard, supaya perangkat tidak terkunci.">Close VIA tabs and other apps that use the keyboard, so the device is not locked.</li>
+      <li data-id="Klik Sambungkan, lalu pilih perangkat di dialog browser.">Click Connect, then pick the device in the browser dialog.</li>
     </ul>
     <div class="row">
-      <button class="pri" id="btnConnect">Sambungkan</button>
-      <button id="btnClose" disabled>Putuskan</button>
-      <span class="pill" id="status"><span class="dot"></span><span id="statusText">belum terhubung</span></span>
+      <button class="pri" id="btnConnect" data-id="Sambungkan">Connect</button>
+      <button id="btnClose" disabled data-id="Putuskan">Disconnect</button>
+      <span class="pill" id="status"><span class="dot"></span><span id="statusText" data-id="belum terhubung">not connected</span></span>
     </div>
   </section>
 
   <section class="card">
     <h2>Probe</h2>
     <div class="row">
-      <label><input type="checkbox" id="optMacro" checked> baca buffer makro</label>
-      <label><input type="checkbox" id="optCh0"> coba channel kustom 0 (opsional)</label>
+      <label><input type="checkbox" id="optMacro" checked> <span data-id="baca buffer makro">read the macro buffer</span></label>
+      <label><input type="checkbox" id="optCh0"> <span data-id="coba channel kustom 0 (opsional)">try custom channel 0 (optional)</span></label>
     </div>
     <div class="row">
-      <button class="pri" id="btnProbe" disabled>Jalankan probe</button>
-      <button id="btnDump" disabled>Unduh hasil (.json)</button>
-      <button id="btnCopy" disabled>Salin ringkasan</button>
+      <button class="pri" id="btnProbe" disabled data-id="Jalankan probe">Run probe</button>
+      <button id="btnDump" disabled data-id="Unduh hasil (.json)">Download result (.json)</button>
+      <button id="btnCopy" disabled data-id="Salin ringkasan">Copy summary</button>
     </div>
     <table>
-      <thead><tr><th>Item</th><th>Nilai</th><th>Keterangan</th></tr></thead>
+      <thead><tr><th>Item</th><th data-id="Nilai">Value</th><th data-id="Keterangan">Note</th></tr></thead>
       <tbody id="results"></tbody>
     </table>
   </section>
 
   <section class="card">
-    <h2>Uji matriks</h2>
-    <p>Tekan tombol di keyboard; posisi baris,kolom yang tertekan muncul di bawah. Dipakai untuk mencocokkan peta matriks pada JSON dengan papan fisik.</p>
-    <div class="row"><button id="btnMatrix" disabled>Mulai uji matriks</button></div>
+    <h2 data-id="Uji matriks">Matrix test</h2>
+    <p data-id="Tekan tombol di keyboard; posisi baris,kolom yang tertekan muncul di bawah. Dipakai untuk mencocokkan peta matriks pada JSON dengan papan fisik.">Press keys on the keyboard; the pressed row,column positions show below. Used to match the matrix map in the JSON file with the physical board.</p>
+    <div class="row"><button id="btnMatrix" disabled data-id="Mulai uji matriks">Start matrix test</button></div>
     <div id="matrixOut" class="mono">-</div>
   </section>
 
   <section class="card">
-    <h2>Perintah yang dikirim</h2>
-    <p>Daftar putih di kode hanya berisi perintah baca: <span class="mono">0x01 0x02 0x04 0x08 0x0C 0x0D 0x0E 0x11 0x12 0x14</span>. Perintah lain ditolak sebelum sampai ke perangkat.</p>
+    <h2 data-id="Perintah yang dikirim">Commands sent</h2>
+    <p><span data-id="Daftar putih di kode hanya berisi perintah baca:">The allowlist in the code holds read commands only:</span> <span class="mono">0x01 0x02 0x04 0x08 0x0C 0x0D 0x0E 0x11 0x12 0x14</span>. <span data-id="Perintah lain ditolak sebelum sampai ke perangkat.">Anything else is rejected before it reaches the device.</span></p>
     <div id="logOut" role="log" aria-live="off"></div>
   </section>
 </main>
@@ -97,7 +99,21 @@ ul{margin:0 0 8px;padding-left:20px;color:var(--muted)}
 <script>
 (()=>{
 'use strict';
-const VID=0x36B0, PID=0x3077;            /* dari GEN 75.JSON */
+/* English by default; ?lang=id switches to Indonesian */
+const ID=/[?&]lang=id\b/.test(location.search);
+const T=(en,id)=>ID?id:en;
+if(ID){
+  document.documentElement.lang='id';
+  for(const el of document.querySelectorAll('[data-id]'))el.textContent=el.dataset.id;
+}
+{
+  const params=new URLSearchParams(location.search);
+  if(ID)params.delete('lang');else params.set('lang','id');
+  const link=document.getElementById('langLink');
+  link.href='?'+params;
+  link.textContent=ID?'English':'Bahasa Indonesia';
+}
+const VID=0x36B0, PID=0x3077;            /* from GEN 75.JSON */
 const ROWS=6, COLS=16, LAYER_BYTES=ROWS*COLS*2;
 const CUSTOM=['2.4G','BLE1','BLE2','BLE3','USB','BAT','WLO','SIX_N','FN_ALT','RTOG','U_EE_CLR'];
 const READ_ONLY=new Set([0x01,0x02,0x04,0x08,0x0C,0x0D,0x0E,0x11,0x12,0x14]);
@@ -107,14 +123,14 @@ const $=id=>document.getElementById(id);
 const hex=(u8,n=u8.length)=>Array.from(u8.slice(0,n),b=>b.toString(16).padStart(2,'0')).join(' ');
 const h16=v=>'0x'+v.toString(16).toUpperCase().padStart(4,'0');
 
-let dev=null, waiter=null, chain=Promise.resolve(), polling=false;
+let dev=null, waiter=null, chain=Promise.resolve(), polling=false, protocol=0;
 let keymapWords=null, macroHex=null;
 const rawLog=[], results=[];
 
 function log(msg,cls){
   const line=document.createElement('div');
   if(cls)line.className=cls;
-  line.textContent=new Date().toLocaleTimeString('id-ID')+'  '+msg;
+  line.textContent=new Date().toLocaleTimeString(T('en-GB','id-ID'))+'  '+msg;
   const box=$('logOut');
   box.append(line);
   while(box.children.length>400)box.firstChild.remove();
@@ -126,10 +142,10 @@ function setStatus(text,on){
   for(const id of ['btnClose','btnProbe','btnMatrix'])$(id).disabled=!on;
 }
 
-/* transport: satu perintah dalam penerbangan, hanya perintah baca */
+/* transport: one command in flight, read commands only */
 function send(...bytes){
   const cmd=bytes[0];
-  if(!READ_ONLY.has(cmd))return Promise.reject(new Error('perintah 0x'+cmd.toString(16)+' ditolak (bukan perintah baca)'));
+  if(!READ_ONLY.has(cmd))return Promise.reject(new Error(T('command 0x','perintah 0x')+cmd.toString(16)+T(' rejected (not a read command)',' ditolak (bukan perintah baca)')));
   const job=chain.then(()=>exchange(bytes));
   chain=job.catch(()=>{});
   return job;
@@ -153,38 +169,38 @@ function exchange(bytes){
 }
 async function ask(...bytes){
   const r=await send(...bytes);
-  if(r.timeout)return{ok:false,why:'tidak ada respons'};
-  if(r.unhandled)return{ok:false,why:'perintah tidak dikenal firmware (0xFF)'};
+  if(r.timeout)return{ok:false,why:T('no response','tidak ada respons')};
+  if(r.unhandled)return{ok:false,why:T('command unknown to the firmware (0xFF)','perintah tidak dikenal firmware (0xFF)')};
   return{ok:true,d:r.data};
 }
 function onReport(e){
   const d=new Uint8Array(e.data.buffer,e.data.byteOffset,e.data.byteLength).slice();
   if(waiter&&waiter(d))return;
-  log('laporan tak terduga: '+hex(d,8),'warn');
+  log(T('unexpected report: ','laporan tak terduga: ')+hex(d,8),'warn');
 }
 
-/* koneksi */
+/* connection */
 async function connect(){
   if(!('hid' in navigator)){$('noHid').hidden=false;return;}
   try{
     const picked=await navigator.hid.requestDevice({filters:[{vendorId:VID,productId:PID,usagePage:0xFF60,usage:0x61}]});
-    if(!picked.length){log('tidak ada perangkat dipilih','warn');return;}
+    if(!picked.length){log(T('no device picked','tidak ada perangkat dipilih'),'warn');return;}
     dev=picked[0];
     if(!dev.opened)await dev.open();
     dev.addEventListener('inputreport',onReport);
-    setStatus(`terhubung: ${dev.productName||'perangkat'} (${h16(dev.vendorId)}:${h16(dev.productId)})`,true);
-    log('perangkat dibuka');
+    setStatus(`${T('connected','terhubung')}: ${dev.productName||T('device','perangkat')} (${h16(dev.vendorId)}:${h16(dev.productId)})`,true);
+    log(T('device opened','perangkat dibuka'));
   }catch(err){
-    log('gagal menyambung: '+err.message+'. Tutup VIA atau aplikasi lain yang memakai keyboard, lalu coba lagi.','bad');
+    log(T('connection failed: ','gagal menyambung: ')+err.message+T('. Close VIA or other apps that use the keyboard, then try again.','. Tutup VIA atau aplikasi lain yang memakai keyboard, lalu coba lagi.'),'bad');
   }
 }
 async function disconnect(){
   polling=false;
   if(dev){try{await dev.close();}catch{}dev.removeEventListener('inputreport',onReport);}
-  dev=null;setStatus('belum terhubung',false);log('perangkat ditutup');
+  dev=null;setStatus(T('not connected','belum terhubung'),false);log(T('device closed','perangkat ditutup'));
 }
 if('hid' in navigator&&navigator.hid.addEventListener){
-  navigator.hid.addEventListener('disconnect',e=>{if(e.device===dev){polling=false;dev=null;setStatus('perangkat dicabut',false);log('perangkat dicabut','warn');}});
+  navigator.hid.addEventListener('disconnect',e=>{if(e.device===dev){polling=false;dev=null;setStatus(T('device unplugged','perangkat dicabut'),false);log(T('device unplugged','perangkat dicabut'),'warn');}});
 }
 
 /* probe */
@@ -219,7 +235,7 @@ async function runProbe(){
   results.length=0;keymapWords=null;macroHex=null;rawLog.length=0;
   $('results').replaceChildren();
   const add=(k,v,note='')=>{
-    results.push({item:k,nilai:v,keterangan:note});
+    results.push({item:k,value:v,note});
     const tr=document.createElement('tr');
     for(const t of [k,v,note]){const td=document.createElement('td');td.textContent=t;tr.append(td);}
     $('results').append(tr);
@@ -227,33 +243,33 @@ async function runProbe(){
   const fail=(k,r)=>add(k,'-',r.why);
   try{
     let r=await ask(0x01);
-    if(r.ok){const p=(r.d[1]<<8)|r.d[2];add('Versi protokol VIA',`${p} (${h16(p)})`,p>=11?'definisi v3 berlaku':'di bawah 11, definisi v3 mungkin tidak berlaku');}
-    else fail('Versi protokol VIA',r);
+    if(r.ok){const p=(r.d[1]<<8)|r.d[2];protocol=p;add(T('VIA protocol version','Versi protokol VIA'),`${p} (${h16(p)})`,p>=11?T('v3 definitions apply','definisi v3 berlaku'):T('below 11, v3 definitions may not apply','di bawah 11, definisi v3 mungkin tidak berlaku'));}
+    else fail(T('VIA protocol version','Versi protokol VIA'),r);
 
     r=await ask(0x02,0x01);
-    if(r.ok)add('Uptime perangkat (ms)',String(((r.d[2]<<24)|(r.d[3]<<16)|(r.d[4]<<8)|r.d[5])>>>0));
-    else fail('Uptime perangkat',r);
+    if(r.ok)add(T('Device uptime (ms)','Uptime perangkat (ms)'),String(((r.d[2]<<24)|(r.d[3]<<16)|(r.d[4]<<8)|r.d[5])>>>0));
+    else fail(T('Device uptime','Uptime perangkat'),r);
 
     r=await ask(0x02,0x02);
-    if(r.ok)add('Opsi layout tersimpan',h16(((r.d[2]<<8)|r.d[3])),'bit 0 = opsi Caps Lock bila firmware memakainya');
-    else fail('Opsi layout tersimpan',r);
+    if(r.ok)add(T('Stored layout options','Opsi layout tersimpan'),h16(((r.d[2]<<8)|r.d[3])),T('bit 0 = Caps Lock option if the firmware uses it','bit 0 = opsi Caps Lock bila firmware memakainya'));
+    else fail(T('Stored layout options','Opsi layout tersimpan'),r);
 
     r=await ask(0x02,0x04);
-    if(r.ok)add('Versi firmware (nilai VIA)',hex(r.d.slice(2,6)),'banyak firmware tidak menyediakan');
-    else fail('Versi firmware (nilai VIA)',r);
+    if(r.ok)add(T('Firmware version (VIA value)','Versi firmware (nilai VIA)'),hex(r.d.slice(2,6)),T('many firmwares do not provide it','banyak firmware tidak menyediakan'));
+    else fail(T('Firmware version (VIA value)','Versi firmware (nilai VIA)'),r);
 
     r=await ask(0x11);
     let layers=0;
-    if(r.ok){layers=r.d[1];add('Jumlah layer',String(layers),layers>0&&layers<=MAX_LAYERS?'':'nilai tidak wajar, keymap tidak dibaca');}
-    else fail('Jumlah layer',r);
+    if(r.ok){layers=r.d[1];add(T('Layer count','Jumlah layer'),String(layers),layers>0&&layers<=MAX_LAYERS?'':T('implausible value, keymap not read','nilai tidak wajar, keymap tidak dibaca'));}
+    else fail(T('Layer count','Jumlah layer'),r);
 
     r=await ask(0x0C);
-    if(r.ok)add('Jumlah slot makro',String(r.d[1]));else fail('Jumlah slot makro',r);
+    if(r.ok)add(T('Macro slots','Jumlah slot makro'),String(r.d[1]));else fail(T('Macro slots','Jumlah slot makro'),r);
 
     r=await ask(0x0D);
     let macroSize=0;
-    if(r.ok){macroSize=(r.d[1]<<8)|r.d[2];add('Ukuran buffer makro (byte)',String(macroSize));}
-    else fail('Ukuran buffer makro',r);
+    if(r.ok){macroSize=(r.d[1]<<8)|r.d[2];add(T('Macro buffer size (bytes)','Ukuran buffer makro (byte)'),String(macroSize));}
+    else fail(T('Macro buffer size','Ukuran buffer makro'),r);
 
     if(layers>0&&layers<=MAX_LAYERS){
       const km=await readKeymap(layers);
@@ -262,16 +278,16 @@ async function runProbe(){
         keymapWords=km.layers;
         km.layers.forEach((w,i)=>{
           const filled=w.filter(v=>v!==0).length;
-          add(`Layer ${i}`,`${filled} slot terisi`,i===0?'definisi memakai 83 posisi':'');
+          add(`Layer ${i}`,`${filled} ${T('slots filled','slot terisi')}`,i===0?T('the definition uses 83 positions','definisi memakai 83 posisi'):'');
         });
         const flat=km.layers.flat();
         const inRange=base=>flat.filter(v=>v>=base&&v<base+CUSTOM.length).length;
-        add('Keycode kustom di keymap',`0x7E00..: ${inRange(0x7E00)} | 0x5F80..: ${inRange(0x5F80)}`,'rentang mana yang terisi menunjukkan basis keycode kustom (hanya terlihat bila keymap pabrik memakainya)');
-        add('Layer 0 baris pertama',km.layers[0].slice(0,16).map(h16).join(' '),'baris matriks 0');
+        add(T('Custom keycodes in keymap','Keycode kustom di keymap'),`0x7E00..: ${inRange(0x7E00)} | 0x5F80..: ${inRange(0x5F80)}`,T('the filled range shows the custom keycode base (visible only if the factory keymap uses them)','rentang mana yang terisi menunjukkan basis keycode kustom (hanya terlihat bila keymap pabrik memakainya)'));
+        add(T('Layer 0 first row','Layer 0 baris pertama'),km.layers[0].slice(0,16).map(h16).join(' '),T('matrix row 0','baris matriks 0'));
       }
     }
 
-    for(const [id,name] of [[1,'brightness'],[2,'efek'],[3,'kecepatan'],[4,'warna (hue, sat)']]){
+    for(const [id,name] of [[1,'brightness'],[2,T('effect','efek')],[3,T('speed','kecepatan')],[4,T('color (hue, sat)','warna (hue, sat)')]]){
       r=await ask(0x08,3,id);
       if(r.ok)add(`Lighting: ${name}`,id===4?`${r.d[3]}, ${r.d[4]}`:String(r.d[3]),`channel 3, id ${id}`);
       else fail(`Lighting: ${name}`,r);
@@ -279,8 +295,9 @@ async function runProbe(){
 
     for(const cw of [0,1]){
       r=await ask(0x14,0,0,cw);
-      if(r.ok)add(`Encoder 0 ${cw?'searah jarum jam':'berlawanan'}`,h16((r.d[4]<<8)|r.d[5]),'layer 0');
-      else fail(`Encoder 0 ${cw?'searah jarum jam':'berlawanan'}`,r);
+      const name=`Encoder 0 ${cw?T('clockwise','searah jarum jam'):T('counterclockwise','berlawanan')}`;
+      if(r.ok)add(name,h16((r.d[4]<<8)|r.d[5]),'layer 0');
+      else fail(name,r);
     }
 
     if($('optMacro').checked&&macroSize>0){
@@ -288,52 +305,54 @@ async function runProbe(){
       if(mb){
         macroHex=hex(mb);
         let used=mb.length;while(used>0&&mb[used-1]===0)used--;
-        add('Buffer makro',`${used} byte terpakai`,used?hex(mb,Math.min(used,32)):'kosong');
-      }else add('Buffer makro','-','gagal dibaca');
+        add(T('Macro buffer','Buffer makro'),`${used} ${T('bytes used','byte terpakai')}`,used?hex(mb,Math.min(used,32)):T('empty','kosong'));
+      }else add(T('Macro buffer','Buffer makro'),'-',T('read failed','gagal dibaca'));
     }
 
     if($('optCh0').checked){
       for(let id=0;id<4;id++){
         r=await ask(0x08,0,id);
-        add(`Channel 0, id ${id}`,r.ok?hex(r.d,8):'-',r.ok?'respons mentah':r.why);
+        add(`Channel 0, id ${id}`,r.ok?hex(r.d,8):'-',r.ok?T('raw response','respons mentah'):r.why);
       }
     }
-    log('probe selesai');
+    log(T('probe finished','probe selesai'));
     $('btnDump').disabled=false;$('btnCopy').disabled=false;
   }catch(err){
-    log('probe berhenti: '+err.message,'bad');
+    log(T('probe stopped: ','probe berhenti: ')+err.message,'bad');
   }finally{
     $('btnProbe').disabled=!dev;
   }
 }
 
-/* uji matriks */
+/* matrix test */
 async function toggleMatrix(){
   if(polling){polling=false;return;}
-  polling=true;$('btnMatrix').textContent='Hentikan uji matriks';
+  polling=true;$('btnMatrix').textContent=T('Stop matrix test','Hentikan uji matriks');
   while(polling&&dev){
-    const r=await ask(0x02,0x03);
-    if(!r.ok){$('matrixOut').textContent='gagal: '+r.why;break;}
-    const pressed=[];
+    /* from protocol 12 the request carries a row offset and the data starts one byte later */
+    const shifted=protocol>=12;
+    const r=await (shifted?ask(0x02,0x03,0x00):ask(0x02,0x03));
+    if(!r.ok){$('matrixOut').textContent=T('failed: ','gagal: ')+r.why;break;}
+    const pressed=[], base=shifted?3:2;
     for(let row=0;row<ROWS;row++){
-      const v=(r.d[2+row*2]<<8)|r.d[3+row*2];
+      const v=(r.d[base+row*2]<<8)|r.d[base+1+row*2];
       for(let c=0;c<COLS;c++)if(v&(1<<c))pressed.push(`${row},${c}`);
     }
-    $('matrixOut').textContent=pressed.length?pressed.join('   '):'(tidak ada tombol tertekan)';
+    $('matrixOut').textContent=pressed.length?pressed.join('   '):T('(no key pressed)','(tidak ada tombol tertekan)');
     await new Promise(res=>setTimeout(res,60));
   }
-  polling=false;$('btnMatrix').textContent='Mulai uji matriks';
+  polling=false;$('btnMatrix').textContent=T('Start matrix test','Mulai uji matriks');
 }
 
-/* keluaran */
+/* output */
 function summary(){
-  return results.map(r=>`${r.item}: ${r.nilai}${r.keterangan?` (${r.keterangan})`:''}`).join('\n');
+  return results.map(r=>`${r.item}: ${r.value}${r.note?` (${r.note})`:''}`).join('\n');
 }
 function download(){
   const data={
-    tool:'probe-gen75',versi:1,diambil:new Date().toISOString(),
-    perangkat:{vendorId:h16(dev?dev.vendorId:VID),productId:h16(dev?dev.productId:PID),nama:dev?dev.productName:null},
-    hasil:results,keymap:keymapWords,makroHex:macroHex,mentah:rawLog.slice(-400)
+    tool:'probe-gen75',version:2,takenAt:new Date().toISOString(),
+    device:{vendorId:h16(dev?dev.vendorId:VID),productId:h16(dev?dev.productId:PID),name:dev?dev.productName:null},
+    results,keymap:keymapWords,macroHex,raw:rawLog.slice(-400)
   };
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
@@ -347,10 +366,10 @@ $('btnClose').onclick=disconnect;
 $('btnProbe').onclick=runProbe;
 $('btnMatrix').onclick=toggleMatrix;
 $('btnDump').onclick=download;
-$('btnCopy').onclick=async()=>{try{await navigator.clipboard.writeText(summary());log('ringkasan disalin');}catch{log('gagal menyalin, pakai tombol unduh','warn');}};
+$('btnCopy').onclick=async()=>{try{await navigator.clipboard.writeText(summary());log(T('summary copied','ringkasan disalin'));}catch{log(T('copy failed, use the download button','gagal menyalin, pakai tombol unduh'),'warn');}};
 $('noHid').hidden='hid' in navigator;
 $('simNote').hidden=!window.__mock;
-window.__probe={send};   /* dipakai uji simulasi */
+window.__probe={send};   /* used by the simulation test */
 })();
 </script>
 </body>
