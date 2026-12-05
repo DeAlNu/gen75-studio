@@ -87,8 +87,8 @@ export function FunctionsView() {
         </div>
         <div className="notice bad" role="note">
           {tr(
-            'Not available: the standard VIA protocol has no command that reads the mode or the battery. This can only be built if the firmware provides it (see DESIGN.md, section 9.7).',
-            'Belum tersedia: protokol VIA standar tidak punya perintah untuk membaca mode atau baterai. Fitur ini baru bisa dibuat bila firmware menyediakannya (lihat DESIGN.id.md, bagian 9.7).',
+            'Not available: the standard VIA protocol has no command that reads the mode or the battery. This can only be built if the firmware provides it (see docs/DESIGN.md, section 9.7).',
+            'Belum tersedia: protokol VIA standar tidak punya perintah untuk membaca mode atau baterai. Fitur ini baru bisa dibuat bila firmware menyediakannya (lihat docs/DESIGN.id.md, bagian 9.7).',
           )}
         </div>
       </div>

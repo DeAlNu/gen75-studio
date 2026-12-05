@@ -290,7 +290,7 @@ gen75-studio/
 ├─ tools/pwa/         # templat service worker dan plugin build yang menyisipkan daftar berkas
 ├─ tools/icons/       # skrip pembuat ikon (hasilnya di public/)
 ├─ public/            # manifest dan ikon
-├─ prototype/         # prototipe UI statis
+├─ docs/              # panduan, catatan pengembangan, rancangan, prototipe UI awal
 └─ test/              # tes unit (Vitest)
 ```
 
@@ -470,7 +470,7 @@ Aturan impor backup: tolak bila VID/PID berbeda, matriks berbeda, jumlah layer m
 
 | Fase | Isi | Status |
 |---|---|---|
-| **0: Discovery** | halaman probe read-only di [`tools/probe/`](tools/probe/index.html) | sudah dibuat dan diuji dengan perangkat simulasi. Aplikasinya sudah membaca keyboard asli; halaman probe belum dijalankan di sana |
+| **0: Discovery** | halaman probe read-only di [`tools/probe/`](../tools/probe/index.html) | sudah dibuat dan diuji dengan perangkat simulasi. Aplikasinya sudah membaca keyboard asli; halaman probe belum dijalankan di sana |
 | **1: MVP** | F01-F09 | selesai; lolos tes otomatis, build, dan uji browser dengan perangkat simulasi. Penulisan dan cabut-colok pada keyboard asli belum diuji |
 | **2: Lengkap** | F10, F11, F12, F14, F16, F19 | F10, F11, F12, F14, dan F16 (tema, label Mac, Inggris dan Indonesia) selesai. F19 ditunda sampai format VIA bisa diperiksa. PWA offline selesai (13.2). Round-trip terhadap makro buatan VIA belum diuji |
 | **3: Lanjutan** | F13, F18, keputusan flashing dan desktop | F13 dan F18 selesai dan diuji dengan perangkat simulasi. Versi desktop ditambahkan kemudian (13.3). Flashing tetap no-go (13.1) |

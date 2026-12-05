@@ -289,7 +289,7 @@ gen75-studio/
 ├─ tools/pwa/         # service worker template and build plugin
 ├─ tools/icons/       # icon generator (results in public/)
 ├─ public/            # manifest and icons
-├─ prototype/         # static UI mockup
+├─ docs/              # user guide, development notes, design, early UI mockup
 └─ test/              # unit tests (Vitest)
 ```
 
@@ -462,7 +462,7 @@ Backup import rules: reject a different VID/PID or matrix, more layers than the 
 
 | Phase | Content | Status |
 |---|---|---|
-| **0: Discovery** | read only probe page in [`tools/probe/`](tools/probe/index.html) | built and tested with a simulated device. The app itself has read the real keyboard; the probe page has not been run on it |
+| **0: Discovery** | read only probe page in [`tools/probe/`](../tools/probe/index.html) | built and tested with a simulated device. The app itself has read the real keyboard; the probe page has not been run on it |
 | **1: MVP** | F01-F09 | done; passes automated tests, build and browser tests with a simulated device. Writing and replug behaviour are untested on the real keyboard |
 | **2: Complete** | F10, F11, F12, F14, F16, F19 | F10, F11, F12, F14 and F16 (themes, Mac labels, English and Indonesian) done. F19 postponed until VIA's format can be checked. Offline PWA done (13.2). Macro round trip against a VIA made macro not tested |
 | **3: Advanced** | F13, F18, flashing and desktop decision | F13 and F18 done and tested with a simulated device. Desktop build added later (13.3). Flashing stays no-go (13.1) |

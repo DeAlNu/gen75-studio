@@ -3,6 +3,13 @@
   "private": true,
   "version": "0.1.0",
   "description": "Configuration app for the ElecFox Gen 75 keyboard, on the web and as a Windows desktop app",
+  "license": "MIT",
+  "author": "DeAlNu",
+  "homepage": "https://dealnu.github.io/gen75-studio/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/DeAlNu/gen75-studio.git"
+  },
   "type": "module",
   "scripts": {
     "dev": "vite",
