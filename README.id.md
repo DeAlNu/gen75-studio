@@ -95,4 +95,8 @@ Gen75 Studio gratis dan akan tetap gratis. Kalau terbantu:
 - teruskan ke teman yang punya keyboard yang sama;
 - [laporkan masalah atau usulkan fitur](https://github.com/DeAlNu/gen75-studio/issues).
 
+Mau traktir kopi juga boleh, sama sekali tidak wajib.
+
+[![Dukung lewat Ko-fi](https://img.shields.io/badge/Ko--fi-traktir%20kopi-FF5E5B?logo=kofi&logoColor=white)](https://ko-fi.com/destianaldinugraha)
+
 Kode berlisensi [MIT](LICENSE). `GEN 75.JSON` adalah definisi VIA milik pabrikan. ElecFox dan Gen 75 milik pemiliknya masing-masing.

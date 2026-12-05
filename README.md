@@ -95,4 +95,8 @@ Gen75 Studio is free and stays free. If it saved you some time:
 - pass it on to someone with the same keyboard;
 - [report a problem or ask for a feature](https://github.com/DeAlNu/gen75-studio/issues).
 
+A coffee is welcome too, and entirely optional.
+
+[![Support on Ko-fi](https://img.shields.io/badge/Ko--fi-buy%20a%20coffee-FF5E5B?logo=kofi&logoColor=white)](https://ko-fi.com/destianaldinugraha)
+
 The code is under the [MIT license](LICENSE). `GEN 75.JSON` is the manufacturer's VIA definition. ElecFox and Gen 75 belong to their owners.
