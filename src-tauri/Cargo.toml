@@ -1,6 +1,6 @@
 [package]
 name = "gen75-studio"
-version = "0.1.1"
+version = "0.1.2"
 description = "Configuration app for the ElecFox Gen 75 keyboard"
 authors = ["DeAlNu"]
 license = "MIT"

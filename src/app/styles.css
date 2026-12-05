@@ -404,9 +404,10 @@ button.key {
 }
 
 .pv .key {
-  background: hsl(var(--h) calc(var(--s) * 1%) 56%) !important;
+  /* a pale color is drawn lighter, so that white does not come out grey */
+  background: hsl(var(--hue) calc(var(--sat) * 1%) calc(92% - var(--sat) * 0.36%)) !important;
   color: #000;
-  opacity: calc(0.12 + 0.88 * var(--b));
+  opacity: calc(0.12 + 0.88 * var(--lum));
 }
 
 .pv.off .key {

@@ -1,4 +1,3 @@
-import type { CSSProperties } from 'react';
 import { useSettings } from '../../app/useSettings';
 import { ColorPicker } from '../../components/ColorPicker';
 import { KeyboardCanvas } from '../../components/KeyboardCanvas';
@@ -11,6 +10,7 @@ import type { EffectChoice, LightingTheme } from '../../core/presets/lighting';
 import type { LightingValues } from '../../core/session';
 import { appStore, definition, useApp } from '../../state/app';
 import { tr } from '../../i18n';
+import { previewVars } from './preview';
 
 const controls = controlsOf(definition.menus);
 const control = (id: string): MenuControl | undefined => controls.find((c) => c.ref.id === id);
@@ -228,11 +228,7 @@ export function LightingView() {
   const effect = choices.find((e) => e.value === effectValue);
   const effectKey = effect?.key ?? '';
   const hs = colorOf(lighting);
-  const previewStyle = {
-    '--h': Math.round((hs[0] / 255) * 360),
-    '--s': Math.round((hs[1] / 255) * 100),
-    '--b': valueOf(lighting, LIGHT.brightness) / maxBrightness,
-  } as CSSProperties;
+  const previewStyle = previewVars(hs, valueOf(lighting, LIGHT.brightness) / maxBrightness);
   const mode = effectKey === 'none' ? 'off' : /^(cycle|rainbow|hue)/.test(effectKey) ? 'cyc' : effectKey === 'breathing' ? 'brt' : '';
   const colorUsed = !colorControl || isVisible(colorControl, (id) => valueOf(lighting, id));
   const ownColors = effectKey !== 'none' && (!colorUsed || picksOwnColors(effectKey));
