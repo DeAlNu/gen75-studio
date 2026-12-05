@@ -58,8 +58,8 @@ export function ConnectScreen() {
 
       <p className="fine">
         {tr(
-          'Early version: writing to a real keyboard has not been tested yet. Simulation mode uses a fake device inside this app.',
-          'Versi awal: penulisan ke keyboard fisik belum diuji. Mode simulasi memakai perangkat palsu di dalam aplikasi ini.',
+          'Save a backup before the first change. Simulation mode uses a pretend keyboard inside this app, so nothing is sent to any device.',
+          'Simpan backup sebelum perubahan pertama. Mode simulasi memakai keyboard tiruan di dalam aplikasi, jadi tidak ada yang dikirim ke perangkat.',
         )}
       </p>
     </section>

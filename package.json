@@ -1,7 +1,7 @@
 {
   "name": "gen75-studio",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Configuration app for the ElecFox Gen 75 keyboard, on the web and as a Windows desktop app",
   "license": "MIT",
   "author": "DeAlNu",
