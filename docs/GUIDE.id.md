@@ -76,8 +76,8 @@ Ini menggantikan fungsi Fn dan putar sebelumnya. Monitor eksternal biasanya tida
 - Lapisan protokol, store, dan antarmuka diuji dengan perangkat simulasi.
 - Pada Gen 75 asli, pembacaan berjalan, perubahan dari aplikasi sudah berhasil, dan Tester sudah dikonfirmasi. Tidak semua fitur sudah dicoba pada perangkat nyata.
 - Format makro mengikuti QMK dan belum dibandingkan dengan makro buatan VIA di perangkat nyata.
-- Di aplikasi Windows, simpan berkas dan ambil warna dari layar belum dicoba.
-- Mode offline versi web diuji pada build lokal, belum dengan jaringan diputus di situs publik.
+- Di aplikasi Windows, simpan berkas backup sudah bekerja. Ambil warna dari layar belum dicoba di sana.
+- Versi web tetap terbuka dengan jaringan diputus setelah satu kali kunjungan; diperiksa di Edge dengan browser dibuat offline.
 
 ## Tanya jawab
 

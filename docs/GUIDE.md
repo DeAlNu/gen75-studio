@@ -76,8 +76,8 @@ This replaces what Fn and a turn did before. External monitors usually ignore th
 - The protocol layer, the store and the interface are tested with a simulated device.
 - On a real Gen 75, reading works, changes made from the app have worked, and the Tester has been confirmed. Not every feature has been exercised on hardware.
 - The macro format follows QMK and has not been compared with a macro made in VIA on a real device.
-- In the Windows app, saving files and picking a color from the screen have not been tried yet.
-- Offline mode of the web version was tested with a local build, not with the network cut on the public site.
+- In the Windows app, saving a backup file works. Picking a color from the screen has not been tried there yet.
+- The web version opens with the network cut after one visit; this was checked in Edge with the browser set to offline.
 
 ## Questions
 
