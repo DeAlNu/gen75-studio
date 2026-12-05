@@ -23,6 +23,14 @@ Aplikasi gratis untuk keyboard **ElecFox Gen 75**. Ubah fungsi tombol apa pun, p
 </p>
 <p align="center"><sub>Direkam dalam mode simulasi, yang bisa dipakai tanpa keyboard. Antarmukanya bisa diganti ke Bahasa Indonesia di Setelan.</sub></p>
 
+## Tonton videonya
+
+<p align="center">
+  <a href="https://dealnu.github.io/gen75-studio/watch.html#preview"><img src="docs/images/video-ad.png" width="49%" alt="Putar cuplikan 30 detik"></a>
+  <a href="https://dealnu.github.io/gen75-studio/watch.html#tour"><img src="docs/images/video-tour.png" width="49%" alt="Putar panduan 78 detik"></a>
+</p>
+<p align="center"><sub>Berisi musik dan teks berbahasa Inggris. Berkasnya juga ada di <a href="https://github.com/DeAlNu/gen75-studio/releases/tag/v0.1.2">rilis 0.1.2</a>.</sub></p>
+
 ## Mulai dalam semenit
 
 1. Sambungkan keyboard dengan **kabel USB** dan pindahkan ke mode kabel.

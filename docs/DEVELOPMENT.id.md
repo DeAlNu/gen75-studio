@@ -65,6 +65,7 @@ Versi web di-deploy ke GitHub Pages dari setiap push ke `main`.
 | `tools/pwa/` | template service worker dan plugin build yang mengisi daftar berkas serta versinya |
 | `tools/icons/` | pembuat ikon; hasilnya di `public/` |
 | `public/` | manifest dan ikon aplikasi web |
+| `site/` | halaman video, ditambahkan ke situs oleh workflow deploy bersama video dari rilis v0.1.2 |
 | `.github/workflows/` | CI (typecheck, tes, build) dan deploy GitHub Pages |
 | `GEN 75.JSON` | definisi VIA v3 dari pabrikan, dibaca aplikasi |
 

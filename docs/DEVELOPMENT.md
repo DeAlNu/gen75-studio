@@ -65,6 +65,7 @@ The web version is deployed to GitHub Pages from every push to `main`.
 | `tools/pwa/` | service worker template and the build plugin that fills in the file list and version |
 | `tools/icons/` | icon generator; results are in `public/` |
 | `public/` | web app manifest and icons |
+| `site/` | the video page, added to the site by the deploy workflow together with the videos from release v0.1.2 |
 | `.github/workflows/` | CI (typecheck, tests, build) and the GitHub Pages deploy |
 | `GEN 75.JSON` | the manufacturer's VIA v3 definition, read by the app |
 

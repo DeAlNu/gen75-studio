@@ -26,6 +26,16 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      # The video page is added after the build, so it is not part of the app or its offline cache.
+      # The video files stay out of git: they are taken from the release that carries them.
+      - name: Add the video page
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p dist/media
+          cp site/watch.html dist/watch.html
+          cp docs/images/video-ad.png docs/images/video-tour.png dist/media/
+          gh release download v0.1.2 --pattern 'gen75-studio-*.mp4' --dir dist/media || echo "::warning::videos not found"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -23,6 +23,14 @@ A free app for the **ElecFox Gen 75** keyboard. Change what any key does, pick y
 </p>
 <p align="center"><sub>Recorded in simulation mode, which works without a keyboard.</sub></p>
 
+## Watch it
+
+<p align="center">
+  <a href="https://dealnu.github.io/gen75-studio/watch.html#preview"><img src="docs/images/video-ad.png" width="49%" alt="Play the 30 second preview"></a>
+  <a href="https://dealnu.github.io/gen75-studio/watch.html#tour"><img src="docs/images/video-tour.png" width="49%" alt="Play the 78 second tour"></a>
+</p>
+<p align="center"><sub>Music and captions. The files are also attached to <a href="https://github.com/DeAlNu/gen75-studio/releases/tag/v0.1.2">release 0.1.2</a>.</sub></p>
+
 ## Start in a minute
 
 1. Plug the keyboard in with its **USB cable** and set it to wired mode.

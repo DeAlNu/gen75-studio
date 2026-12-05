@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gen75 Studio videos</title>
+  <meta name="description" content="Two short videos of Gen75 Studio, a free app for the ElecFox Gen 75 keyboard.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <style>
+    :root { color-scheme: dark; }
+    body { margin: 0; background: #0e1015; color: #e8eaf0; font: 16px/1.6 Bahnschrift, system-ui, sans-serif; }
+    main { max-width: 960px; margin: 0 auto; padding: 32px 20px 56px; }
+    h1 { font-size: 2.2rem; line-height: 1.15; margin: 0 0 8px; }
+    h2 { font-size: 1.3rem; margin: 40px 0 12px; }
+    p { margin: 0 0 16px; color: #9aa1b4; }
+    video { display: block; width: 100%; aspect-ratio: 16 / 9; background: #07080b; border: 1px solid #2a2f3c; border-radius: 10px; }
+    a { color: #ff7a1a; }
+    a:focus-visible, video:focus-visible { outline: 2px solid #3ddc97; outline-offset: 3px; }
+    nav { display: flex; flex-wrap: wrap; gap: 12px; margin: 20px 0 0; }
+    nav a { padding: 10px 18px; border-radius: 8px; border: 1px solid #2a2f3c; text-decoration: none; }
+    nav a.primary { background: #ff7a1a; border-color: #ff7a1a; color: #1a0e00; }
+    footer { margin-top: 40px; font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Gen75 Studio in motion</h1>
+  <p>A free app for the ElecFox Gen 75 keyboard, in your browser or on Windows.</p>
+  <nav aria-label="Get the app">
+    <a class="primary" href="./">Open in your browser</a>
+    <a href="https://github.com/DeAlNu/gen75-studio/releases/latest">Download for Windows</a>
+    <a href="https://github.com/DeAlNu/gen75-studio">Source and guide</a>
+  </nav>
+
+  <h2 id="preview">The 30 second preview</h2>
+  <video controls playsinline preload="none" poster="media/video-ad.png">
+    <source src="media/gen75-studio-ad.mp4" type="video/mp4">
+    <a href="https://github.com/DeAlNu/gen75-studio/releases/download/v0.1.2/gen75-studio-ad.mp4">Download the preview</a>
+  </video>
+
+  <h2 id="tour">A quick tour, 78 seconds</h2>
+  <video controls playsinline preload="none" poster="media/video-tour.png">
+    <source src="media/gen75-studio-tour.mp4" type="video/mp4">
+    <a href="https://github.com/DeAlNu/gen75-studio/releases/download/v0.1.2/gen75-studio-tour.mp4">Download the tour</a>
+  </video>
+
+  <footer>
+    <p>Screens recorded in simulation mode. The videos have music and English captions. Not an official ElecFox product.</p>
+  </footer>
+</main>
+</body>
+</html>
