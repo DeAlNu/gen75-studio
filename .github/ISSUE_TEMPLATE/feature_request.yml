@@ -1,0 +1,11 @@
+name: I wish it could
+description: Ask for a feature, a ready setup, a theme or a macro template
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: wish
+    attributes:
+      label: What would you like to do with your keyboard?
+      description: Writing in English or Indonesian is fine.
+    validations:
+      required: true

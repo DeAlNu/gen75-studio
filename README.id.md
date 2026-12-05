@@ -1,113 +1,98 @@
-# Gen75 Studio
+<p align="center">
+  <img src="docs/images/banner.png" width="100%" alt="Gen75 Studio: ubah tombol, atur lampu, dan uji ElecFox Gen 75">
+</p>
 
-[English](README.md) · **Bahasa Indonesia**
+<p align="center">
+  <a href="https://dealnu.github.io/gen75-studio/"><img src="https://img.shields.io/badge/Buka_di_browser-ff7a1a?style=for-the-badge" height="40" alt="Buka di browser"></a>
+  &nbsp;
+  <a href="https://github.com/DeAlNu/gen75-studio/releases/latest"><img src="https://img.shields.io/badge/Unduh_untuk_Windows-1f2430?style=for-the-badge" height="40" alt="Unduh untuk Windows"></a>
+</p>
 
-Aplikasi konfigurasi untuk keyboard ElecFox Gen 75 (75%, mode kabel, 2.4G, Bluetooth). Idenya mirip VIA, tetapi khusus papan ini: definisi sudah tertanam, setiap sesi dimulai dengan snapshot otomatis, dan antarmukanya berbahasa Inggris atau Indonesia.
+<p align="center">
+  <a href="https://github.com/DeAlNu/gen75-studio/releases/latest"><img src="https://img.shields.io/github/v/release/DeAlNu/gen75-studio?label=versi&color=3ddc97" alt="Versi terbaru"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/lisensi-MIT-3ddc97" alt="Lisensi MIT"></a>
+  <a href="https://github.com/DeAlNu/gen75-studio/actions/workflows/ci.yml"><img src="https://github.com/DeAlNu/gen75-studio/actions/workflows/ci.yml/badge.svg" alt="Status build"></a>
+</p>
 
-Proyek pribadi, belum ada rilis. Bukan produk resmi pabrikan.
+<p align="center"><a href="README.md">English</a> | <b>Bahasa Indonesia</b></p>
 
-**Pakai di browser:** https://dealnu.github.io/gen75-studio/ (Chrome atau Edge; diperbarui dari `main`). Versi `.exe` untuk Windows bisa dibangun dari kode sumber, lihat di bawah.
+Aplikasi gratis untuk keyboard **ElecFox Gen 75**. Ubah fungsi tombol apa pun, pilih lampunya, taruh satu pintasan lengkap di satu tombol, dan cek apakah semua switch bekerja. Bisa dipakai di Chrome atau Edge, atau sebagai satu berkas Windows yang tidak perlu dipasang.
 
-## Mudah dan Advanced
+<p align="center">
+  <img src="docs/images/demo.gif" width="800" alt="Caps Lock diubah menjadi Ctrl, tema lampu pelangi dipilih, lalu tombol menyala di tester">
+</p>
+<p align="center"><sub>Direkam dalam mode simulasi, yang bisa dipakai tanpa keyboard. Antarmukanya bisa diganti ke Bahasa Indonesia di Setelan.</sub></p>
 
-Aplikasi terbuka dalam mode **Mudah**. Tombol di bilah atas (juga di Setelan) menyalakan mode **Advanced**.
+## Mulai dalam semenit
 
-| Bagian | Mudah | Tambahan di Advanced |
-|---|---|---|
-| Keymap | kategori sederhana (huruf, gerak, pintasan, media, fungsi papan, makro) dan susunan siap pakai | palet keycode lengkap dengan kolom keycode bebas, posisi matriks, koordinat dan nilai hex bila diinginkan |
-| Lighting | tema, petak warna dan penggeser, kecerahan dan kecepatan dalam persen, efek dengan nama | kontrol manual dari definisi perangkat, kode hex, angka hue dan saturation |
-| Makro | template, perekam, daftar isi makro yang mudah dibaca | editor untuk tiap aksi |
-| Bandingkan | disembunyikan | ditampilkan |
+1. Sambungkan keyboard dengan **kabel USB** dan pindahkan ke mode kabel.
+2. Buka [versi web](https://dealnu.github.io/gen75-studio/) di Chrome atau Edge, atau ambil `Gen75Studio.exe` dari [rilis terbaru](https://github.com/DeAlNu/gen75-studio/releases/latest).
+3. Klik **Sambungkan keyboard**. Sebelum perubahan pertama, simpan berkas di menu **Backup**.
 
-## Fitur
+Tidak ada keyboard di tangan? Klik **Coba tanpa keyboard (simulasi)**.
 
-- **Sambung** lewat WebHID di browser, atau langsung di aplikasi desktop, dengan sambung ulang otomatis.
-- **Keymap** semua layer: kanvas dari definisi, pilih satu atau beberapa tombol, palet keycode dengan pencarian, 27 pintasan Windows sehari-hari yang cukup satu tombol, undo dan redo.
-- **Susunan siap pakai**: sembilan perubahan sekali klik, misalnya Caps Lock menjadi Ctrl atau Esc, tombol Windows mati saat bermain game, baris bawah gaya Mac, panah di I J K L, kontrol media di tombol panah, dan numpad. Tombol yang akan diubah ditampilkan dulu, dan satu kali undo mengembalikan semuanya.
-- **Putaran knob**: keycode searah dan berlawanan jarum jam per layer, bila firmware mendukung encoder map.
-- **Fungsi Gen 75**: sebelas keycode khas papan ini (mode koneksi, Win-lock, dan lainnya) dengan penjelasan, dipasang ke tombol lewat satu klik.
-- **Makro**: 16 template (ketik teks, email, atau tanda tangan, buka situs atau program, sunting baris, tangkap layar, kunci PC, bisukan rapat), perekam, editor aksi, indikator memori, draf yang disimpan sekaligus dan diverifikasi.
-- **Tester**: membaca keadaan matriks langsung dari keyboard (termasuk Fn dan knob), dengan cadangan lewat event browser. Selama tes berjalan, ketikan tidak memengaruhi aplikasi; klik Jeda atau tahan Esc untuk berhenti. Balasan yang hilang dicoba ulang, tes tidak ikut berhenti.
-- **Lighting**: 16 tema, 24 warna siap pakai, penggeser pelangi dan penggeser pucat ke pekat, ambil warna dari layar bila browser mengizinkan, dan 45 efek bawaan dengan nama yang mudah dipahami. Perubahan disimpan ke keyboard setelah berhenti digeser.
-- **Profil**: simpan keadaan keyboard sebagai profil bernama (sampai 30), tukar cepat dari bilah atas dengan ringkasan perubahan dan konfirmasi, pilih bagian yang diterapkan, ekspor dan impor berkas profil.
-- **Bandingkan**: selisih antara keyboard sekarang, profil, atau snapshot, tanpa menulis apa pun.
-- **Backup** berkas JSON (keymap, knob, makro, lighting) dan snapshot otomatis; pemulihan menampilkan ringkasan perubahan dulu.
-- **Keselamatan**: mode baca saja untuk protokol di bawah 12, daftar putih perintah HID, verifikasi baca-ulang setiap tulis, konfirmasi untuk keycode berisiko.
-- **Mode simulasi** untuk mencoba tanpa keyboard.
-- **Offline**: versi web adalah PWA yang tetap terbuka tanpa internet setelah termuat; versi baru menunggu sampai diminta.
-- **Bahasa**: Inggris (default) dan Indonesia, diganti di Setelan.
+Windows mungkin menampilkan peringatan SmartScreen karena aplikasinya belum ditandatangani. Klik **More info**, lalu **Run anyway**. Halaman rilis mencantumkan SHA-256 berkas bila ingin dicocokkan.
 
-Susunan siap pakai, pintasan, dan template makro dibuat untuk Windows dengan tata letak keyboard US.
+## Ubah tombol apa pun
 
-Belum ada: format simpan dan muat VIA. Flashing firmware sengaja tidak dibuat, lihat [`DESIGN.id.md`](DESIGN.id.md) bagian 13.1.
+Klik tombol pada gambar, lalu pilih fungsinya: huruf, pintasan seperti Salin atau Tangkap layar, kontrol media, atau fungsi papan. Knob juga bisa diatur.
 
-## Menjalankan saat pengembangan
+<img src="docs/images/keymap.png" width="100%" alt="Gambar keyboard dengan Caps Lock terpilih dan daftar pintasan Windows">
 
-Butuh Node 20 atau lebih baru.
+Atau pakai susunan siap pakai. Tombol yang akan berubah ditampilkan dulu sebelum diterapkan.
 
-```bash
-npm install
-npm run dev
-```
+<img src="docs/images/ready-setups.png" width="100%" alt="Susunan siap pakai seperti Caps Lock menjadi Ctrl, tombol Windows mati saat bermain, dan panah di I J K L">
 
-Buka alamat yang tampil di Chrome atau Edge. Untuk keyboard asli: sambung lewat kabel USB dan tutup tab VIA atau aplikasi lain yang memakainya. Tanpa keyboard, klik tombol simulasi di layar sambung.
+## Lampu sesuai selera
 
-Perintah lain:
+Mulai dari salah satu dari 16 tema, atau pilih warna dari petak dan penggeser. Ke-45 efek bawaan diberi nama yang mudah dipahami.
 
-```bash
-npm test
-npm run typecheck
-npm run build
-```
+<img src="docs/images/lighting.png" width="100%" alt="Pratinjau lampu di atas enam belas tema">
 
-Mode offline hanya berlaku pada hasil build yang disajikan dari `localhost`, `127.0.0.1`, atau HTTPS:
+<img src="docs/images/colors.png" width="100%" alt="Petak warna dengan penggeser rona dan kepekatan">
 
-```bash
-npm run build
-npm run preview
-```
+## Satu tombol, banyak ketikan
 
-## Aplikasi desktop (Windows)
+Template makro tinggal diisi: alamat email, situs atau program yang dibuka, bisukan rapat, kunci PC. Bisa juga direkam sendiri.
 
-Versi desktop adalah satu berkas `.exe` yang dibuat dengan Tauri 2. Yang perlu dipasang sekali:
+<img src="docs/images/macros.png" width="100%" alt="Enam belas template makro dan formulir alamat email">
 
-- [Rust](https://rustup.rs) (toolchain MSVC),
-- Microsoft C++ Build Tools dengan beban kerja "Desktop development with C++",
-- WebView2 Runtime, sudah bagian dari Windows 11.
+## Cek semua switch
 
-```bash
-npm install
-npm run desktop:build
-```
+Tekan tombol dan lihat menyala. Posisinya dibaca langsung dari keyboard, jadi Fn dan knob ikut terlihat, dan tombol yang masih abu-abu adalah yang belum dicoba.
 
-Hasilnya `src-tauri/target/release/Gen75Studio.exe`. Berkasnya portabel: salin ke mana saja lalu jalankan. Karena tidak ditandatangani, Windows SmartScreen memberi peringatan saat pertama dibuka. Profil dan snapshot dari versi browser tidak pindah sendiri; ekspor di sana lalu impor di aplikasi.
+<img src="docs/images/tester.png" width="100%" alt="Tester dengan W A S D sedang ditekan dan tombol lain yang sudah diuji ditandai">
 
-Untuk pengembangan dengan muat ulang otomatis pakai `npm run desktop`. Tes Rust dijalankan dengan `cargo test --manifest-path src-tauri/Cargo.toml` setelah `npm run build`.
+## Gampang dikembalikan
 
-## Isi repo
+- Snapshot keyboard disimpan setiap kali tersambung.
+- Ctrl+Z membatalkan perubahan tombol.
+- Profil menukar susunan, dengan daftar perubahan ditampilkan dulu.
+- Berkas backup mengembalikan tombol, knob, makro, dan lampu.
+- Hanya daftar perintah tertentu yang pernah dikirim ke keyboard. Flashing firmware tidak termasuk.
 
-| Jalur | Keterangan |
-|---|---|
-| `src/` | kode aplikasi (React, TypeScript) |
-| `src-tauri/` | cangkang desktop dan akses HID native (Rust) |
-| `test/` | tes unit untuk inti aplikasi dan store |
-| `DESIGN.md`, `DESIGN.id.md` | rancangan lengkap dalam bahasa Inggris dan Indonesia: fakta perangkat, fitur, UI, arsitektur, protokol, peta jalan |
-| `prototype/index.html` | prototipe UI statis awal |
-| `tools/probe/` | halaman probe WebHID yang hanya membaca, untuk memeriksa kemampuan firmware |
-| `tools/pwa/` | templat service worker dan plugin build yang menyisipkan daftar berkas serta versi |
-| `tools/icons/` | skrip pembuat ikon; hasilnya ada di `public/` |
-| `public/` | manifest aplikasi dan ikon |
-| `.github/workflows/` | CI (typecheck, tes, build) dan deploy ke GitHub Pages |
-| `GEN 75.JSON` | definisi VIA v3 bawaan pabrikan, dibaca langsung oleh aplikasi |
+## Perlu diketahui
 
-Berkas firmware pabrikan (`gen75.bin`) sengaja tidak disertakan.
+**Apakah ini buatan ElecFox?** Bukan. Ini proyek mandiri dan hanya untuk Gen 75 (USB ID `36B0:3077`).
 
-## Status
+**Bisa lewat 2.4G atau Bluetooth?** Pengaturan diubah lewat kabel, lalu tersimpan di keyboardnya sendiri.
 
-- Lapisan protokol, store, dan UI diuji dengan perangkat simulasi: tes unit, typecheck, build produksi, dan uji manual di browser.
-- Pada Gen 75 asli baru **pembacaan** yang diperiksa: protokol 12, 4 layer, 16 slot makro, putaran knob, dan lighting terbaca tanpa peringatan, semua tombol keymap pabrik punya nama, dan backup keyboard itu lolos pemeriksaan pemulihan. **Penulisan belum pernah dicoba pada perangkat nyata.** Unduh backup sebelum perubahan pertama.
-- Percobaan pertama pada perangkat nyata menunjukkan Tester menyalakan tombol yang salah. Permintaan keadaan matriks untuk protokol 12 sudah dibetulkan dan posisi tombolnya sudah dikonfirmasi di keyboard. Coba ulang setelah balasan hilang dan penahanan tombol dari halaman sudah tercakup tes dan diperiksa di browser dengan simulator, belum dikonfirmasi di keyboard.
-- Mode offline sudah diuji pada build lokal (halaman tetap tampil dengan server dimatikan, alur pembaruan, setel ulang cache). Di situs Pages worker terpasang dan berkas tersimpan; uji dengan jaringan putus belum dilakukan di sana.
-- Di aplikasi desktop, simpan berkas dan ambil warna dari layar belum dicoba.
-- Penulisan hanya dibuka untuk protokol VIA 12 ke atas.
-- Format makro mengikuti QMK dan belum dibandingkan dengan makro buatan VIA pada perangkat nyata.
+**Mac atau Linux?** Versi web perlu Chrome atau Edge. Sejauh ini baru dipakai di Windows, dan susunan siap pakai serta template makro dibuat untuk Windows dengan tata letak US.
+
+**Bayar?** Tidak. Tanpa akun, tanpa pelacakan, dan versi web tetap bisa dibuka tanpa internet setelah kunjungan pertama.
+
+## Dokumentasi
+
+- [Panduan pemakaian](docs/GUIDE.id.md): tiap bagian, knob, tester, dan pertanyaan umum
+- [Pengembangan](docs/DEVELOPMENT.id.md): menjalankan, membangun aplikasi Windows, susunan repo
+- [Rancangan](docs/DESIGN.id.md): fakta perangkat, catatan protokol, dan peta jalan
+
+## Dukung proyek ini
+
+Gen75 Studio gratis dan akan tetap gratis. Kalau terbantu:
+
+- beri bintang, supaya pemilik Gen 75 lain mudah menemukannya;
+- teruskan ke teman yang punya keyboard yang sama;
+- [laporkan masalah atau usulkan fitur](https://github.com/DeAlNu/gen75-studio/issues).
+
+Kode berlisensi [MIT](LICENSE). `GEN 75.JSON` adalah definisi VIA milik pabrikan. ElecFox dan Gen 75 milik pemiliknya masing-masing.
