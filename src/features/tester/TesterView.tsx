@@ -8,22 +8,27 @@ import { describeKeycode } from '../../core/keycodes';
 import { appStore, definition, useApp } from '../../state/app';
 import { keycodeContext } from '../../state/store';
 import { tr } from '../../i18n';
+import { guardKeys } from './keyGuard';
+import { startMatrixPoll } from './matrixPoll';
 
 const keys = visibleKeys(definition, defaultChoices(definition));
 const cols = definition.matrix.cols;
-const POLL_MS = 40;
+const winLock = definition.customKeycodes.findIndex((c) => c.name === 'WLO');
+const WIN_KEY = 0xe3;
 
 type Mode = 'device' | 'browser' | 'idle';
 
 const sameSet = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean => a.size === b.size && [...a].every((x) => b.has(x));
 
 export function TesterView() {
-  const layer0 = useApp((s) => s.keymap[0]);
+  const keymap = useApp((s) => s.keymap);
+  const layer0 = keymap[0];
   const customBase = useApp((s) => s.customBase);
   const mac = useSettings((s) => s.macLabels);
   const [running, setRunning] = useState(true);
   const [mode, setMode] = useState<Mode>('idle');
   const [error, setError] = useState<string | null>(null);
+  const [front, setFront] = useState(() => document.hasFocus());
   const [now, setNow] = useState<ReadonlySet<string>>(new Set());
   const [seen, setSeen] = useState<ReadonlySet<string>>(new Set());
   const nowRef = useRef<ReadonlySet<string>>(now);
@@ -31,6 +36,9 @@ export function TesterView() {
 
   const ctx = useMemo(() => keycodeContext(definition, customBase), [customBase]);
   const codeAt = (row: number, col: number): number => layer0?.[row * cols + col] ?? 0;
+  // true when a layer puts the board's Windows lock on the Windows key
+  const winKey = keys.find((k) => codeAt(k.row, k.col) === WIN_KEY);
+  const lockOnWin = winKey !== undefined && keymap.some((layer) => layer[winKey.row * cols + winKey.col] === customBase + winLock);
 
   const press = (pressed: ReadonlySet<string>): void => {
     if (!sameSet(pressed, nowRef.current)) setNow(pressed);
@@ -47,33 +55,27 @@ export function TesterView() {
   // main source: the matrix state from the device
   useEffect(() => {
     if (!running || mode === 'browser') return;
-    let stopped = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const tick = async (): Promise<void> => {
-      const r = await appStore.getState().readMatrix();
-      if (stopped) return;
-      if (r.ok) {
+    return startMatrixPoll({
+      read: () => appStore.getState().readMatrix(),
+      onPressed: (pressed) => {
         setMode('device');
         setError(null);
-        press(r.pressed);
-        timer = setTimeout(() => void tick(), POLL_MS);
-      } else if (r.unsupported) {
-        setMode('browser');
-      } else {
+        press(pressed);
+      },
+      onUnsupported: () => setMode('browser'),
+      onTrouble: (message) => {
         setMode('idle');
-        setError(r.message);
-      }
-    };
-    void tick();
-    return () => {
-      stopped = true;
-      if (timer) clearTimeout(timer);
-    };
+        setError(message);
+      },
+    });
   }, [running, mode === 'browser']);
 
-  // fallback: browser key events, mapped through the layer 0 keymap
+  // keys must not act on the page while testing; without the matrix state they are also the source
   useEffect(() => {
-    if (!running || mode !== 'browser') return;
+    if (!running) return;
+    // a focused button would otherwise keep its outline although keys no longer reach it
+    (document.activeElement as HTMLElement | null)?.blur();
+    const browser = mode === 'browser';
     const held = new Set<string>();
     const sync = (): void => {
       const hids = new Set([...held].map((c) => hidFromEventCode(c)).filter((v): v is number => v !== null));
@@ -81,29 +83,42 @@ export function TesterView() {
       for (const k of keys) if (hids.has(codeAt(k.row, k.col))) pressed.add(`${k.row},${k.col}`);
       press(pressed);
     };
-    const down = (e: KeyboardEvent): void => {
-      if (hidFromEventCode(e.code) === null) return;
-      e.preventDefault();
-      held.add(e.code);
-      sync();
-    };
-    const up = (e: KeyboardEvent): void => {
-      held.delete(e.code);
-      sync();
-    };
-    const blur = (): void => {
+    const release = guardKeys(window, {
+      onHoldEscape: () => setRunning(false),
+      onKey: (e) => {
+        if (!browser || e.type === 'keypress' || hidFromEventCode(e.code) === null) return;
+        if (e.type === 'keydown') held.add(e.code);
+        else held.delete(e.code);
+        sync();
+      },
+    });
+    const clear = (): void => {
       held.clear();
-      sync();
+      if (browser) sync();
     };
-    window.addEventListener('keydown', down);
-    window.addEventListener('keyup', up);
-    window.addEventListener('blur', blur);
+    window.addEventListener('blur', clear);
     return () => {
-      window.removeEventListener('keydown', down);
-      window.removeEventListener('keyup', up);
-      window.removeEventListener('blur', blur);
+      release();
+      window.removeEventListener('blur', clear);
     };
-  }, [running, mode]);
+  }, [running, mode === 'browser']);
+
+  useEffect(() => {
+    if (running) return;
+    setNow(new Set());
+    setError(null);
+  }, [running]);
+
+  useEffect(() => {
+    const update = (): void => setFront(document.hasFocus());
+    window.addEventListener('focus', update);
+    window.addEventListener('blur', update);
+    update();
+    return () => {
+      window.removeEventListener('focus', update);
+      window.removeEventListener('blur', update);
+    };
+  }, []);
 
   const tested = keys.filter((k) => seen.has(`${k.row},${k.col}`)).length;
   const modeText =
@@ -127,6 +142,17 @@ export function TesterView() {
           'Tekan tombol di keyboard untuk melihatnya menyala. Tombol yang pernah ditekan tetap berwarna agar kelihatan mana yang belum teruji. Posisi dibaca dari matriks, jadi tombol dengan keycode apa pun ikut terbaca, termasuk Fn dan knob.',
         )}
       </p>
+      <p className="hint">
+        {tr(
+          'While the test runs, keys do nothing else in this app. To stop, click Pause or hold Esc. System shortcuts and Fn functions still work.',
+          'Selama tes berjalan, ketikan tidak memengaruhi aplikasi ini. Untuk berhenti, klik Jeda atau tahan Esc. Pintasan sistem dan fungsi Fn tetap bekerja.',
+        )}
+        {lockOnWin &&
+          ` ${tr(
+            'Press Fn+Win first so the Windows key does not open the Start menu, and press it again afterwards to unlock.',
+            'Tekan Fn+Win dulu agar tombol Windows tidak membuka menu Start, lalu tekan lagi setelah selesai untuk membukanya.',
+          )}`}
+      </p>
       <div className="row">
         <button type="button" className="btn primary" onClick={() => setRunning((r) => !r)}>
           {running ? tr('Pause', 'Jeda') : tr('Resume', 'Lanjutkan')}
@@ -145,7 +171,12 @@ export function TesterView() {
       </div>
       {error && (
         <div className="notice bad" role="alert">
-          {error}
+          {tr(`Reading failed: ${error}. Trying again.`, `Pembacaan gagal: ${error}. Mencoba lagi.`)}
+        </div>
+      )}
+      {running && !front && (
+        <div className="notice" role="status">
+          {tr('This window is not in front, so what you type goes to another program. Click here to bring it back.', 'Jendela ini tidak di depan, jadi ketikan masuk ke program lain. Klik di sini untuk kembali.')}
         </div>
       )}
       <div className="stats">

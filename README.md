@@ -27,7 +27,7 @@ The app opens in **Easy** mode. The switch in the top bar (also in Settings) tur
 - **Knob rotation**: clockwise and counterclockwise keycodes per layer, if the firmware supports an encoder map.
 - **Gen 75 functions**: the eleven keycodes of this board (connection mode, Win lock and others) explained and assigned to a key in one click.
 - **Macros**: 16 templates (type a text, email or signature, open a website or program, edit a line, screenshot, lock the PC, mute in a meeting), a recorder, an action editor, a memory indicator, drafts saved together and verified.
-- **Tester**: reads the matrix state from the keyboard (including Fn and the knob), with a browser key event fallback.
+- **Tester**: reads the matrix state from the keyboard (including Fn and the knob), with a browser key event fallback. While a test runs the keys do nothing else in the app; click Pause or hold Esc to stop. A lost reply is retried instead of ending the test.
 - **Lighting**: 16 themes, 24 ready colors, a rainbow slider and a pale to vivid slider, picking a color from the screen where the browser allows it, and the 45 effects of the board under plain names. Changes are saved to the keyboard once the slider stops.
 - **Profiles**: save the keyboard state under a name (up to 30), switch from the top bar with a summary of changes and a confirmation, choose which parts to apply, export and import profile files.
 - **Compare**: differences between the current keyboard, a profile or a snapshot, without writing anything.
@@ -106,7 +106,7 @@ The manufacturer firmware file (`gen75.bin`) is not included on purpose.
 
 - The protocol layer, the store and the UI are tested with a simulated device: unit tests, typecheck, production build and manual browser tests.
 - On a real Gen 75 only **reading** has been checked: protocol 12, 4 layers, 16 macro slots, knob rotation and lighting were read without warnings, every key of the factory keymap is named, and the backup of that keyboard passes the restore checks. **Writing has not been tried on real hardware.** Download a backup before the first change.
-- A first try on real hardware showed the Tester lighting up the wrong keys. The matrix state request of protocol 12 was corrected and is covered by tests; it still has to be confirmed on the keyboard.
+- A first try on real hardware showed the Tester lighting up the wrong keys. The matrix state request of protocol 12 was corrected and the key positions are now confirmed on the keyboard. Retrying after a lost reply and holding keys back from the page are covered by tests and a browser check with the simulator, not yet confirmed on the keyboard.
 - Offline mode was tested with a local build (page still works with the server stopped, update flow, cache reset). The Pages site registers the worker and caches the files; a test with the network cut has not been done there.
 - In the desktop app, saving files and picking a color from the screen have not been tried yet.
 - Writing is only enabled for VIA protocol 12 and newer.

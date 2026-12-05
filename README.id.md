@@ -27,7 +27,7 @@ Aplikasi terbuka dalam mode **Mudah**. Tombol di bilah atas (juga di Setelan) me
 - **Putaran knob**: keycode searah dan berlawanan jarum jam per layer, bila firmware mendukung encoder map.
 - **Fungsi Gen 75**: sebelas keycode khas papan ini (mode koneksi, Win-lock, dan lainnya) dengan penjelasan, dipasang ke tombol lewat satu klik.
 - **Makro**: 16 template (ketik teks, email, atau tanda tangan, buka situs atau program, sunting baris, tangkap layar, kunci PC, bisukan rapat), perekam, editor aksi, indikator memori, draf yang disimpan sekaligus dan diverifikasi.
-- **Tester**: membaca keadaan matriks langsung dari keyboard (termasuk Fn dan knob), dengan cadangan lewat event browser.
+- **Tester**: membaca keadaan matriks langsung dari keyboard (termasuk Fn dan knob), dengan cadangan lewat event browser. Selama tes berjalan, ketikan tidak memengaruhi aplikasi; klik Jeda atau tahan Esc untuk berhenti. Balasan yang hilang dicoba ulang, tes tidak ikut berhenti.
 - **Lighting**: 16 tema, 24 warna siap pakai, penggeser pelangi dan penggeser pucat ke pekat, ambil warna dari layar bila browser mengizinkan, dan 45 efek bawaan dengan nama yang mudah dipahami. Perubahan disimpan ke keyboard setelah berhenti digeser.
 - **Profil**: simpan keadaan keyboard sebagai profil bernama (sampai 30), tukar cepat dari bilah atas dengan ringkasan perubahan dan konfirmasi, pilih bagian yang diterapkan, ekspor dan impor berkas profil.
 - **Bandingkan**: selisih antara keyboard sekarang, profil, atau snapshot, tanpa menulis apa pun.
@@ -106,7 +106,7 @@ Berkas firmware pabrikan (`gen75.bin`) sengaja tidak disertakan.
 
 - Lapisan protokol, store, dan UI diuji dengan perangkat simulasi: tes unit, typecheck, build produksi, dan uji manual di browser.
 - Pada Gen 75 asli baru **pembacaan** yang diperiksa: protokol 12, 4 layer, 16 slot makro, putaran knob, dan lighting terbaca tanpa peringatan, semua tombol keymap pabrik punya nama, dan backup keyboard itu lolos pemeriksaan pemulihan. **Penulisan belum pernah dicoba pada perangkat nyata.** Unduh backup sebelum perubahan pertama.
-- Percobaan pertama pada perangkat nyata menunjukkan Tester menyalakan tombol yang salah. Permintaan keadaan matriks untuk protokol 12 sudah dibetulkan dan tercakup tes; masih perlu dikonfirmasi di keyboard.
+- Percobaan pertama pada perangkat nyata menunjukkan Tester menyalakan tombol yang salah. Permintaan keadaan matriks untuk protokol 12 sudah dibetulkan dan posisi tombolnya sudah dikonfirmasi di keyboard. Coba ulang setelah balasan hilang dan penahanan tombol dari halaman sudah tercakup tes dan diperiksa di browser dengan simulator, belum dikonfirmasi di keyboard.
 - Mode offline sudah diuji pada build lokal (halaman tetap tampil dengan server dimatikan, alur pembaruan, setel ulang cache). Di situs Pages worker terpasang dan berkas tersimpan; uji dengan jaringan putus belum dilakukan di sana.
 - Di aplikasi desktop, simpan berkas dan ambil warna dari layar belum dicoba.
 - Penulisan hanya dibuka untuk protokol VIA 12 ke atas.

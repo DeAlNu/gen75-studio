@@ -198,7 +198,7 @@ There is no "staging then apply" mode: the complexity is not worth it when every
 | **Lighting** | Preview, themes, color picker, then brightness, speed and named effects (Easy) or the menu built from the definition (Advanced) | `showIf` hides Speed or Color depending on the effect; slider limited to 0-160 |
 | **Gen 75 functions** | The 11 keycodes grouped (connection mode, functions, dangerous), "Assign to key" | `U_EE_CLR` has a red warning and a confirmation |
 | **Macros** | Slots, templates, recorder, list of actions, memory indicator, put on a key; the action editor is in Advanced | memory full; empty macro; characters a macro cannot type |
-| **Tester** | Heat map from `switch_matrix_state`, tested key counter, reset | no matrix state: fall back to browser key events (Fn and knob not detected) |
+| **Tester** | Heat map from `switch_matrix_state`, tested key counter, reset; keys are held back from the page while it runs, failed reads are retried | no matrix state: fall back to browser key events (Fn and knob not detected) |
 | **Backup** | Download and load a backup, snapshot list, restore | wrong VID/PID or matrix: rejected with a clear reason |
 | **Settings** | Interface level, language, theme, Mac labels; matrix coordinates and developer mode in Advanced | the offline card only appears in the web version |
 

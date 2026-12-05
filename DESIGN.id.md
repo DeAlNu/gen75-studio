@@ -199,7 +199,7 @@ Tidak memakai mode "staging + Terapkan": kerumitan diff tidak sebanding karena s
 | **Lighting** | Pratinjau, tema, pemilih warna, lalu kecerahan, kecepatan, dan efek bernama (Mudah) atau menu dari definisi (Advanced) | `showIf` menyembunyikan Speed atau Color sesuai efek; slider dibatasi 0-160 |
 | **Fungsi Gen 75** | 11 keycode dikelompokkan (Mode koneksi, Fungsi, Berbahaya), tombol "Pasang ke tombol...", kartu status (baterai/mode: "butuh dukungan firmware") | `U_EE_CLR` diberi peringatan merah dan konfirmasi |
 | **Makro** | Slot, template, perekam, daftar aksi, indikator memori, pasang ke tombol; editor aksi ada di Advanced | memori penuh; makro kosong; karakter yang tidak bisa diketik makro |
-| **Tester** | Heatmap kanvas dari `switch_matrix_state`, penghitung tombol teruji, reset | firmware tak mendukung matrix state → fallback ke event keyboard browser (Fn dan knob tidak terdeteksi) |
+| **Tester** | Heatmap kanvas dari `switch_matrix_state`, penghitung tombol teruji, reset; selama berjalan tombol tidak diteruskan ke halaman, pembacaan gagal dicoba ulang | firmware tak mendukung matrix state → fallback ke event keyboard browser (Fn dan knob tidak terdeteksi) |
 | **Backup** | Unduh/muat backup, daftar snapshot, pulihkan | berkas tidak cocok VID/PID/matriks → ditolak dengan alasan jelas |
 | **Setelan** | Tingkat tampilan, bahasa, tema, label Mac; koordinat matriks dan mode pengembang di Advanced | kartu offline hanya di versi web |
 
